@@ -1,0 +1,399 @@
+/* Foldable Content — foldable prose details and partial folds inside code blocks. */
+
+/* Prose folds are ordinary foldable callouts (`> [!fold]- …`). Most of their
+   behaviour comes from Obsidian; only the icon and radius need a small nudge. */
+.callout[data-callout="fold"] {
+  --callout-icon: lucide-chevrons-down-up;
+  --callout-radius: var(--radius-m, 8px);
+}
+
+/* Prose folds are ordinary HTML <details> blocks. The plugin adds `.fd-prose`
+   at runtime after rendering, so the note itself only needs <details> and
+   <summary> (plus the usual blank lines around Markdown). */
+details.fd-prose {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  margin: 1em 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+details.fd-prose > summary {
+  align-items: center;
+  color: var(--text-normal);
+  cursor: pointer;
+  display: flex;
+  font-weight: 600;
+  gap: 8px;
+  line-height: 1.45;
+  list-style: none;
+  padding: 9px 14px;
+  user-select: none;
+}
+
+details.fd-prose > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.fd-prose > summary::before {
+  border-bottom: 1.75px solid currentColor;
+  border-right: 1.75px solid currentColor;
+  content: "";
+  flex: 0 0 auto;
+  height: 7px;
+  margin: 0 3px 0 2px;
+  opacity: 0.62;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+  width: 7px;
+}
+
+details.fd-prose[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+details.fd-prose > summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+details.fd-prose > summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+details.fd-prose > .fd-prose-content {
+  padding: 0 16px 12px;
+  /* CodeMirror's content element uses pre-wrap. Inside a Live Preview widget
+     that would turn the whitespace between list items into empty lines. */
+  white-space: normal;
+}
+
+details.fd-prose > .fd-prose-content > :first-child {
+  margin-top: 0;
+}
+
+details.fd-prose > .fd-prose-content > :last-child {
+  margin-bottom: 0;
+}
+
+.fd-code-block {
+  --fd-code-border: var(--background-modifier-border);
+  background: var(--code-background, var(--background-secondary));
+  border: 1px solid var(--fd-code-border);
+  border-radius: var(--radius-m, 8px);
+  margin: 1em 0;
+  max-width: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Every part is a slice of the same visual code block. The outer wrapper owns
+   the border and background; separators only appear where a fold bar sits. */
+.fd-code-block > * + * {
+  border-top: 1px solid var(--fd-code-border);
+}
+
+.fd-code-block pre.fd-code-pre {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--code-normal, var(--text-normal));
+  font-family: var(--font-monospace);
+  font-size: var(--code-size, 0.875em);
+  line-height: 1.55;
+  margin: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--size-4-3, 0.75em) var(--size-4-4, 1em);
+  position: relative;
+  tab-size: 4;
+  white-space: pre;
+}
+
+.fd-code-block pre.fd-code-pre > code {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  padding: 0;
+  tab-size: inherit;
+  white-space: pre;
+  word-break: normal;
+}
+
+/* We provide one button that copies the complete, marker-free source. Any
+   native per-<pre> button produced by another postprocessor is suppressed. */
+.fd-code-block pre > .copy-code-button {
+  display: none !important;
+}
+
+.fd-code-fold {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+}
+
+.fd-code-fold-summary {
+  align-items: center;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+  display: flex;
+  gap: 7px;
+  line-height: 1.45;
+  list-style: none;
+  min-height: 36px;
+  padding: 7px 11px;
+  user-select: none;
+}
+
+.fd-code-fold-summary::marker {
+  content: "";
+}
+
+.fd-code-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fd-code-fold-summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+.fd-code-fold-summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.fd-code-block.has-copy .fd-code-fold-summary {
+  padding-right: 42px;
+}
+
+.fd-code-fold-chevron {
+  align-items: center;
+  color: var(--text-muted);
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  transition: transform 120ms ease;
+}
+
+.fd-code-fold-chevron svg {
+  height: 16px;
+  width: 16px;
+}
+
+.fd-code-fold[open] > .fd-code-fold-summary .fd-code-fold-chevron {
+  transform: rotate(90deg);
+}
+
+.fd-code-fold-title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fd-code-fold-meta {
+  color: var(--text-muted);
+  flex: 0 1 auto;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-code-fold-body {
+  background: transparent;
+}
+
+.fd-code-copy {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s, 5px);
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 26px;
+  justify-content: center;
+  opacity: 0.55;
+  padding: 0;
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  transition: opacity 100ms ease, background-color 100ms ease;
+  width: 26px;
+  z-index: 3;
+}
+
+.fd-code-copy svg {
+  height: 15px;
+  width: 15px;
+}
+
+.fd-code-block:hover .fd-code-copy,
+.fd-code-copy:hover,
+.fd-code-copy:focus-visible {
+  opacity: 1;
+}
+
+.fd-code-copy:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.fd-code-copy:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.fd-code-copy.is-copied {
+  color: var(--text-success, var(--interactive-accent));
+  opacity: 1;
+}
+
+.fd-code-copy.is-hidden,
+.fd-code-fold-meta.is-hidden {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .fd-code-fold-meta {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .fd-code-copy {
+    opacity: 0.9;
+  }
+}
+
+@media print {
+  .fd-code-copy {
+    display: none !important;
+  }
+
+  .fd-code-fold:not([open]) > .fd-code-fold-body {
+    display: block;
+  }
+}
+
+/* Live Preview renders fenced code as CodeMirror text rather than <pre> HTML.
+   The widget below is the header row injected into those source lines. */
+.cm-editor .fd-lp-fold {
+  background: var(--code-background, var(--background-secondary));
+  box-sizing: border-box;
+  display: inline-block;
+  vertical-align: top;
+  width: 100%;
+  border-radius: var(--radius-s, 5px);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  line-height: 1.45;
+  margin: 5px 0 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-indent: 0;
+  white-space: normal;
+}
+
+.cm-editor .fd-lp-fold .fd-code-fold-summary {
+  font-family: inherit;
+  min-height: 32px;
+  padding: 5px 9px;
+}
+
+.cm-editor .fd-lp-fold.is-open .fd-code-fold-chevron {
+  transform: rotate(90deg);
+}
+
+.fd-lp-fold .fd-code-fold-title {
+  font-family: inherit;
+}
+
+.fd-lp-fold .fd-code-fold-meta {
+  font-family: var(--font-interface);
+}
+
+.fd-lp-fold-copy {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 24px;
+  justify-content: center;
+  margin-left: 2px;
+  opacity: 0.65;
+  padding: 0;
+  width: 24px;
+}
+
+.fd-lp-fold-copy svg {
+  height: 15px;
+  width: 15px;
+}
+
+.fd-lp-fold-copy:hover,
+.fd-lp-fold-copy:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  opacity: 1;
+}
+
+.fd-lp-fold-copy.is-copied {
+  color: var(--text-success, var(--interactive-accent));
+  opacity: 1;
+}
+
+.fd-lp-fold-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+/* Once a code-block fold is expanded, its summary is only the collapse
+   handle. Blend it into the surrounding code and drop the right-hand
+   metadata and copy control so the block reads as one continuous piece. */
+.fd-code-block > .fd-code-fold[open],
+.fd-code-block > .fd-code-fold[open] + * {
+  border-top-color: transparent;
+}
+
+.fd-code-fold[open] > .fd-code-fold-summary {
+  background: transparent;
+}
+
+.fd-code-fold[open] > .fd-code-fold-summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+.fd-code-fold[open] > .fd-code-fold-summary .fd-code-fold-meta {
+  display: none;
+}
+
+.fd-lp-fold.is-open .fd-code-fold-summary {
+  background: transparent;
+}
+
+.fd-lp-fold.is-open .fd-code-fold-summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+.fd-lp-fold.is-open .fd-code-fold-meta,
+.fd-lp-fold.is-open .fd-lp-fold-copy {
+  display: none;
+}

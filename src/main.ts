@@ -1,0 +1,684 @@
+import {
+  MarkdownView,
+  MarkdownPostProcessorContext,
+  MarkdownRenderChild,
+  Notice,
+  Plugin,
+  loadPrism,
+  setIcon,
+} from "obsidian";
+import {
+  buildFoldSnippet,
+  formatMeta,
+  makeCodeFoldKey,
+  normaliseCodeSource,
+  normaliseLanguage,
+  parseCodeBlock,
+  scanProseFolds,
+  type CodeBlockPart,
+} from "./core";
+import { defaultTitle, dynamicText, getUiLanguage, t } from "./i18n";
+import { LivePreviewController } from "./livePreview";
+import {
+  DEFAULT_SETTINGS,
+  FoldableDetailsSettingTab,
+  type FoldableDetailsSettings,
+} from "./settings";
+
+const CODE_BLOCK_POSTPROCESSOR_ORDER = 100;
+const DETAILS_POSTPROCESSOR_ORDER = 200;
+
+interface ReadingFoldState {
+  ctx: MarkdownPostProcessorContext;
+  el: HTMLElement;
+  text: string | null;
+  timer: number | null;
+  observer: MutationObserver;
+  retries: number;
+}
+
+export default class FoldableDetailsPlugin extends Plugin {
+  override settings: FoldableDetailsSettings = { ...DEFAULT_SETTINGS };
+
+  private readonly openStates = new Map<string, boolean>();
+  private readonly views = new Set<CodeBlockView>();
+  private livePreview!: LivePreviewController;
+  private syncTimer: number | null = null;
+  private readonly readingFoldStates = new Map<HTMLElement, ReadingFoldState>();
+  private readingViewRefreshTimer: number | null = null;
+  private readonly readingViewRefreshAttempts = new WeakMap<MarkdownView, number>();
+
+  override async onload(): Promise<void> {
+    await this.loadSettings();
+
+    // A high order lets Obsidian's built-in postprocessors run first. Their
+    // native copy buttons are replaced together with the original <pre>.
+    this.registerMarkdownPostProcessor(
+      (el, ctx) => this.processCodeBlocks(el, ctx),
+      CODE_BLOCK_POSTPROCESSOR_ORDER,
+    );
+    this.registerMarkdownPostProcessor(
+      (el, ctx) => this.scheduleReadingFolds(el, ctx),
+      DETAILS_POSTPROCESSOR_ORDER,
+    );
+    this.livePreview = new LivePreviewController(this);
+    this.registerEditorExtension(this.livePreview.extension);
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        this.scheduleStateSync();
+        this.scheduleReadingViewRefresh();
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", () => {
+        this.scheduleStateSync();
+        this.scheduleReadingViewRefresh();
+      }),
+    );
+
+    // Enabling a community plugin does not re-render a preview that is already
+    // on screen. Once the workspace is ready, render mounted reading views
+    // again so code blocks pick up the new Markdown postprocessor immediately.
+    this.app.workspace.onLayoutReady(() => {
+      this.rerenderReadingViews();
+      this.scheduleReadingViewRefresh();
+    });
+
+    this.addSettingTab(new FoldableDetailsSettingTab(this.app, this));
+
+    this.addCommand({
+      id: "wrap-selection-in-fold",
+      name: t("将选中内容包进折叠块", "Wrap selection in a fold block"),
+      editorCallback: (editor) => {
+        const selection = editor.getSelection();
+        const snippet = buildFoldSnippet(selection, defaultTitle("fold"), {
+          placeholder: dynamicText().placeholder,
+          initialOpen: this.settings.defaultOpen,
+        });
+        editor.replaceSelection(snippet);
+      },
+    });
+  }
+
+  async loadSettings(): Promise<void> {
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+  }
+
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
+  }
+
+  /**
+   * Reading view and Live Preview keep separate DOM/editor instances for the
+   * same note. Switching them (or moving between panes) fires a workspace
+   * event, without changing either instance, so re-read session state here.
+   */
+  private scheduleStateSync(): void {
+    if (this.syncTimer !== null) window.clearTimeout(this.syncTimer);
+    this.syncTimer = window.setTimeout(() => {
+      this.syncTimer = null;
+      if (this.settings.rememberState) {
+        for (const view of Array.from(this.views)) view.applySettings();
+      }
+      this.livePreview?.syncEditors();
+    }, 30);
+  }
+
+  override onunload(): void {
+    if (this.syncTimer !== null) window.clearTimeout(this.syncTimer);
+    this.syncTimer = null;
+    if (this.readingViewRefreshTimer !== null) {
+      window.clearTimeout(this.readingViewRefreshTimer);
+    }
+    this.readingViewRefreshTimer = null;
+    for (const state of this.readingFoldStates.values()) {
+      state.observer.disconnect();
+      if (state.timer !== null) window.clearTimeout(state.timer);
+    }
+    this.readingFoldStates.clear();
+  }
+
+  /**
+   * Obsidian splits raw `<details>` markup across sibling blocks: the summary
+   * is in one wrapper and the Markdown body follows as separate siblings.
+   * Use the source line numbers of those wrappers to rebuild a foldable
+   * `<details>` around the already-rendered siblings.
+   */
+  private scheduleReadingFolds(
+    el: HTMLElement,
+    ctx: MarkdownPostProcessorContext,
+  ): void {
+    // MarkdownRenderer calls this postprocessor again for HTML rendered inside
+    // our own prose widgets. Those elements have no reading-view section
+    // geometry, so do not attach another reader state to them.
+    if (el.closest(".fd-prose-content, .fd-lp-prose")) return;
+
+    let text: string | undefined;
+    try {
+      text = ctx.getSectionInfo(el)?.text;
+    } catch {
+      // Section geometry can be temporarily unavailable during startup. The
+      // queued reflow retries before giving up.
+    }
+    if (text && !/<details\b/i.test(text)) return;
+
+    const sizer =
+      (el.closest(".markdown-preview-sizer") as HTMLElement | null) ??
+      el.parentElement;
+    if (!sizer) return;
+
+    // Reading view adds sections lazily while scrolling. Keep looking at the
+    // sizer so that body blocks rendered after the opening tag are moved
+    // into the existing details element as soon as they appear.
+    let state = this.readingFoldStates.get(sizer);
+    if (!state) {
+      const observer = new MutationObserver(() => {
+        this.queueReadingReflow(sizer, state!);
+      });
+      state = { ctx, el, text: text ?? null, timer: null, observer, retries: 0 };
+      observer.observe(sizer, { childList: true });
+      this.readingFoldStates.set(sizer, state);
+    }
+    state.ctx = ctx;
+    state.el = el;
+    if (text) state.text = text;
+    this.queueReadingReflow(sizer, state);
+  }
+
+  private queueReadingReflow(
+    sizer: HTMLElement,
+    state: ReadingFoldState,
+  ): void {
+    if (state.timer !== null) return;
+    state.timer = window.setTimeout(() => {
+      state.timer = null;
+      if (!sizer.isConnected) {
+        state.observer.disconnect();
+        this.readingFoldStates.delete(sizer);
+        return;
+      }
+      if (!state.text) {
+        try {
+          state.text = state.ctx.getSectionInfo(state.el)?.text ?? null;
+        } catch {
+          // Keep retrying briefly below.
+        }
+        if (!state.text) {
+          if (state.retries < 30) {
+            state.retries += 1;
+            this.queueReadingReflowAfter(sizer, state, 100);
+          }
+          return;
+        }
+      }
+      try {
+        this.reflowReadingFolds(sizer, state.ctx, state.text);
+      } catch {
+        // Leave the ordinary rendered blocks untouched if a custom renderer
+        // does not expose stable section geometry.
+      }
+    }, 0);
+  }
+
+  private queueReadingReflowAfter(
+    sizer: HTMLElement,
+    state: ReadingFoldState,
+    delay: number,
+  ): void {
+    state.timer = window.setTimeout(() => {
+      state.timer = null;
+      if (!sizer.isConnected) {
+        state.observer.disconnect();
+        this.readingFoldStates.delete(sizer);
+        return;
+      }
+      if (!state.text) {
+        try {
+          state.text = state.ctx.getSectionInfo(state.el)?.text ?? null;
+        } catch {
+          // Keep retrying briefly below.
+        }
+      }
+      if (!state.text) {
+        if (state.retries < 30) {
+          state.retries += 1;
+          this.queueReadingReflowAfter(sizer, state, 100);
+        }
+        return;
+      }
+      try {
+        this.reflowReadingFolds(sizer, state.ctx, state.text);
+      } catch {
+        // Leave the ordinary rendered blocks untouched if a custom renderer
+        // does not expose stable section geometry.
+      }
+    }, delay);
+  }
+
+  private reflowReadingFolds(
+    sizer: HTMLElement,
+    ctx: MarkdownPostProcessorContext,
+    documentText: string,
+  ): void {
+    const specs = scanProseFolds(documentText, defaultTitle("fold"));
+    if (specs.length === 0) return;
+
+    const children = Array.from(sizer.children).filter(
+      (child): child is HTMLElement => child instanceof HTMLElement,
+    );
+    const lineStarts = new Map<HTMLElement, number>();
+    for (const child of children) {
+      try {
+        const info = ctx.getSectionInfo(child);
+        if (info) lineStarts.set(child, info.lineStart);
+      } catch {
+        // Ignore chrome or content inserted by another renderer.
+      }
+    }
+
+    // Process from the bottom up so removing a later fold never invalidates a
+    // sibling that an earlier fold still needs.
+    const ordered = [...specs].sort((a, b) => b.openLine - a.openLine);
+    for (const spec of ordered) {
+      const wrapper = children.find(
+        (child) => lineStarts.get(child) === spec.openLine,
+      );
+      if (!wrapper) continue;
+      const existing = wrapper.querySelector(
+        ":scope > details.fd-prose",
+      ) as HTMLDetailsElement | null;
+      let details = existing;
+      let content = existing?.querySelector(
+        ":scope > .fd-prose-content",
+      ) as HTMLElement | null;
+      if (!details || !content) {
+        details = document.createElement("details");
+        details.className = "fd-prose fd-reading-prose";
+        details.dataset.fdProseBound = "true";
+        details.dataset.fdExplicit =
+          spec.explicitOpen === null ? "" : String(spec.explicitOpen);
+        details.open = spec.explicitOpen ?? this.settings.defaultOpen;
+        const summary = document.createElement("summary");
+        summary.className = "fd-prose-summary";
+        summary.textContent = spec.title;
+        details.appendChild(summary);
+        content = document.createElement("div");
+        content.className = "fd-prose-content markdown-rendered";
+        details.appendChild(content);
+
+        // Reuse Obsidian's rendered DOM (including code-block fold views) by
+        // moving the sibling contents into the new details body.
+        wrapper.empty();
+        wrapper.appendChild(details);
+      }
+
+      // Obsidian can finish rendering a native <details> within this wrapper
+      // after an earlier reflow. The plugin already owns the summary and body
+      // here, so discard that stale native fragment to avoid a duplicate.
+      for (const child of Array.from(wrapper.children)) {
+        if (child !== details) child.remove();
+      }
+
+      let next = wrapper.nextElementSibling as HTMLElement | null;
+      while (next) {
+        const lineStart = lineStarts.get(next);
+        if (lineStart === undefined || lineStart >= spec.closeLine) break;
+        const following = next.nextElementSibling as HTMLElement | null;
+        while (next.firstChild) content.appendChild(next.firstChild);
+        next.remove();
+        next = following;
+      }
+      if (next && lineStarts.get(next) === spec.closeLine) next.remove();
+    }
+  }
+
+  private processCodeBlocks(
+    el: HTMLElement,
+    ctx: MarkdownPostProcessorContext,
+  ): void {
+    const candidates = Array.from(el.querySelectorAll<HTMLElement>("pre > code"));
+
+    for (const codeEl of candidates) {
+      const pre = codeEl.parentElement;
+      if (!pre || pre.closest(".fd-code-block")) continue;
+
+      const source = normaliseCodeSource(codeEl.textContent ?? "");
+      const parsed = parseCodeBlock(source, defaultTitle("fold-code"));
+      if (!parsed.hasFold) continue;
+
+      const language = readCodeLanguage(pre, codeEl);
+      let lineStart: number | null = null;
+      try {
+        lineStart = ctx.getSectionInfo(pre)?.lineStart ?? null;
+      } catch {
+        // Embedded previews and a few custom renderers do not provide section
+        // geometry. The source hash still gives the block a stable session key.
+      }
+
+      const wrapper = document.createElement("div");
+      wrapper.addClass("fd-code-block");
+      pre.replaceWith(wrapper);
+      ctx.addChild(
+        new CodeBlockView(
+          wrapper,
+          this,
+          parsed.parts,
+          parsed.cleanedSource,
+          language,
+          lineStart,
+          ctx.sourcePath,
+        ),
+      );
+    }
+  }
+
+  registerCodeView(view: CodeBlockView): void {
+    this.views.add(view);
+  }
+
+  unregisterCodeView(view: CodeBlockView): void {
+    this.views.delete(view);
+  }
+
+  getRememberedState(key: string): boolean | undefined {
+    return this.settings.rememberState ? this.openStates.get(key) : undefined;
+  }
+
+  rememberState(key: string, open: boolean): void {
+    if (!this.settings.rememberState) return;
+    this.openStates.set(key, open);
+  }
+
+  clearRememberedState(): void {
+    this.openStates.clear();
+  }
+
+  private rerenderReadingViews(): void {
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const view = leaf.view;
+      if (view instanceof MarkdownView && view.getMode() === "preview") {
+        view.previewMode.rerender(true);
+      }
+    });
+  }
+
+  /**
+   * On a cold start, Obsidian can run the first reading-view render before a
+   * usable postprocessor section context exists. Schedule one bounded rerender
+   * after the layout has settled; the reading-fold observer then takes over
+   * for sections that are added lazily while scrolling.
+   */
+  private scheduleReadingViewRefresh(): void {
+    if (this.readingViewRefreshTimer !== null) return;
+    this.readingViewRefreshTimer = window.setTimeout(() => {
+      this.readingViewRefreshTimer = null;
+      this.ensureReadingViews();
+    }, 300);
+  }
+
+  private ensureReadingViews(): void {
+    let rerendered = false;
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const view = leaf.view;
+      if (!(view instanceof MarkdownView) || view.getMode() !== "preview") return;
+      let text: string;
+      try {
+        text = view.getViewData();
+      } catch {
+        return;
+      }
+      if (scanProseFolds(text, defaultTitle("fold")).length === 0) return;
+      const preview = view.containerEl.querySelector(".markdown-preview-view");
+      if (!preview || preview.querySelector("details.fd-prose")) return;
+      const attempts = this.readingViewRefreshAttempts.get(view) ?? 0;
+      if (attempts >= 3) return;
+      this.readingViewRefreshAttempts.set(view, attempts + 1);
+      view.previewMode.rerender(true);
+      rerendered = true;
+    });
+    if (rerendered) this.scheduleReadingViewRefresh();
+  }
+
+  /** Apply changed settings to every folded region currently mounted. */
+  refreshPreviews(): void {
+    if (!this.settings.rememberState) {
+      this.clearRememberedState();
+    }
+    for (const view of Array.from(this.views)) {
+      view.applySettings();
+    }
+    for (const details of Array.from(
+      document.querySelectorAll<HTMLDetailsElement>(
+        "details.fd-reading-prose",
+      ),
+    )) {
+      // A details element with an explicit open attribute always keeps its
+      // state. Otherwise the global default applies, just as to code folds.
+      if (details.dataset.fdExplicit === "") {
+        details.open = this.settings.defaultOpen;
+      }
+    }
+    this.livePreview?.refreshEditors();
+  }
+}
+
+interface RenderedCode {
+  codeEl: HTMLElement;
+  text: string;
+}
+
+interface RenderedFold {
+  detailsEl: HTMLDetailsElement;
+  metaEl: HTMLElement;
+  text: string;
+  explicitOpen: boolean | null;
+  stateKey: string;
+  /** Last state set by us. A matching `toggle` event is not a user change. */
+  lastObservedState: boolean;
+}
+
+function readCodeLanguage(pre: HTMLElement, codeEl: HTMLElement): string | null {
+  for (const element of [pre, codeEl]) {
+    for (const cls of Array.from(element.classList)) {
+      if (!cls.startsWith("language-")) continue;
+      const language = normaliseLanguage(cls);
+      if (language) return language;
+    }
+  }
+  return null;
+}
+
+/**
+ * Renders one fenced code block that contains at least one fold region. It
+ * owns the per-region open state and keeps meta/copy controls in sync with
+ * plugin settings without re-rendering the surrounding Markdown.
+ */
+class CodeBlockView extends MarkdownRenderChild {
+  private readonly folds: RenderedFold[] = [];
+  private readonly renderedCode: RenderedCode[] = [];
+  private copyEl!: HTMLButtonElement;
+  private copyTimer: number | null = null;
+  private renderToken = 0;
+
+  constructor(
+    containerEl: HTMLElement,
+    private readonly plugin: FoldableDetailsPlugin,
+    private readonly parts: CodeBlockPart[],
+    private readonly cleanedSource: string,
+    private readonly language: string | null,
+    private readonly lineStart: number | null,
+    private readonly sourcePath: string,
+  ) {
+    super(containerEl);
+  }
+
+  override onload(): void {
+    this.containerEl.empty();
+    this.containerEl.addClass("fd-code-block");
+
+    for (const [index, part] of this.parts.entries()) {
+      if (part.type === "code") {
+        // Rendered code conventionally ends with a newline. Apart from matching
+        // Obsidian's own blocks, this makes an all-blank visible part (one
+        // empty line, text === "") occupy a real line instead of only padding.
+        this.renderCode(this.containerEl, `${part.text}\n`);
+        continue;
+      }
+
+      const detailsEl = this.containerEl.createEl("details", {
+        cls: "fd-code-fold",
+        attr: { "data-fd-fold-index": String(index) },
+      });
+      const summaryEl = detailsEl.createEl("summary", { cls: "fd-code-fold-summary" });
+      const chevronEl = summaryEl.createSpan({ cls: "fd-code-fold-chevron" });
+      setIcon(chevronEl, "chevron-right");
+      chevronEl.setAttribute("aria-hidden", "true");
+      summaryEl.createSpan({ cls: "fd-code-fold-title", text: part.title });
+      const metaEl = summaryEl.createSpan({ cls: "fd-code-fold-meta" });
+      const bodyEl = detailsEl.createDiv({ cls: "fd-code-fold-body" });
+      // An empty fold has zero lines; other folds end with a newline just like
+      // the surrounding visible code pieces.
+      this.renderCode(bodyEl, part.text.length > 0 ? `${part.text}\n` : "");
+
+      const stateKey = makeCodeFoldKey(
+        this.sourcePath,
+        this.lineStart,
+        this.folds.length,
+        this.cleanedSource,
+      );
+      this.folds.push({
+        detailsEl,
+        metaEl,
+        text: part.text,
+        explicitOpen: part.explicitOpen,
+        stateKey,
+        lastObservedState: false,
+      });
+    }
+
+    this.copyEl = this.containerEl.createEl("button", {
+      cls: "fd-code-copy clickable-icon",
+      attr: { type: "button" },
+    });
+    setIcon(this.copyEl, "copy");
+    this.registerDomEvent(this.copyEl, "click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      void this.copyToClipboard();
+    });
+
+    // Set initial states before listening: assigning `.open` emits a `toggle`
+    // event and it must not overwrite the remembered state.
+    this.applySettings();
+
+    for (const fold of this.folds) {
+      this.registerDomEvent(fold.detailsEl, "toggle", () => {
+        if (fold.detailsEl.open === fold.lastObservedState) return;
+        fold.lastObservedState = fold.detailsEl.open;
+        this.plugin.rememberState(fold.stateKey, fold.detailsEl.open);
+      });
+    }
+
+    this.plugin.registerCodeView(this);
+    void this.highlightCode();
+  }
+
+  override onunload(): void {
+    this.renderToken += 1;
+    this.plugin.unregisterCodeView(this);
+    if (this.copyTimer !== null) window.clearTimeout(this.copyTimer);
+    this.copyTimer = null;
+  }
+
+  /** Called for setting changes while the containing Markdown view stays mounted. */
+  applySettings(): void {
+    if (!this.copyEl) return;
+
+    const showCopy = this.plugin.settings.showCopyButton;
+    this.copyEl.setAttribute("aria-label", dynamicText().copyCode);
+    this.copyEl.setAttribute("data-tooltip-position", "top");
+    this.copyEl.toggleClass("is-hidden", !showCopy);
+    this.copyEl.setAttribute("aria-hidden", showCopy ? "false" : "true");
+    this.copyEl.tabIndex = showCopy ? 0 : -1;
+    this.containerEl.toggleClass("has-copy", showCopy);
+
+    const showMeta = this.plugin.settings.showLineCount;
+    for (const fold of this.folds) {
+      fold.metaEl.setText(
+        formatMeta(
+          "fold-code",
+          this.language,
+          fold.text,
+          showMeta,
+          getUiLanguage(),
+        ),
+      );
+      fold.metaEl.toggleClass("is-hidden", !showMeta);
+
+      const remembered = this.plugin.getRememberedState(fold.stateKey);
+      this.setFoldOpen(
+        fold,
+        remembered ?? fold.explicitOpen ?? this.plugin.settings.defaultOpen,
+      );
+    }
+  }
+
+  private renderCode(parent: HTMLElement, text: string): void {
+    const attr: Record<string, string> = { tabindex: "0" };
+    const preEl = parent.createEl("pre", { cls: "fd-code-pre", attr });
+    const codeEl = preEl.createEl("code");
+    if (this.language) {
+      preEl.addClass(`language-${this.language}`);
+      codeEl.addClass(`language-${this.language}`);
+    }
+    codeEl.setText(text);
+    this.renderedCode.push({ codeEl, text });
+  }
+
+  private setFoldOpen(fold: RenderedFold, next: boolean): void {
+    fold.lastObservedState = next;
+    if (fold.detailsEl.open !== next) fold.detailsEl.open = next;
+  }
+
+  private async highlightCode(): Promise<void> {
+    if (!this.language) return;
+    const token = this.renderToken;
+
+    try {
+      const prism = await loadPrism();
+      if (token !== this.renderToken) return;
+      const grammar = prism.languages?.[this.language];
+      if (!grammar) return;
+
+      for (const { codeEl, text } of this.renderedCode) {
+        if (!codeEl.isConnected) continue;
+        codeEl.innerHTML = prism.highlight(text, grammar, this.language);
+      }
+    } catch {
+      // Keep the already-rendered plain text if Prism cannot load this language.
+    }
+  }
+
+  private async copyToClipboard(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.cleanedSource);
+      this.showCopied();
+    } catch {
+      new Notice(dynamicText().copyFailed);
+    }
+  }
+
+  private showCopied(): void {
+    if (this.copyTimer !== null) window.clearTimeout(this.copyTimer);
+    this.copyEl.setAttribute("aria-label", dynamicText().copied);
+    setIcon(this.copyEl, "check");
+    this.copyEl.addClass("is-copied");
+    this.copyTimer = window.setTimeout(() => {
+      this.copyTimer = null;
+      if (!this.copyEl.isConnected) return;
+      this.copyEl.setAttribute("aria-label", dynamicText().copyCode);
+      setIcon(this.copyEl, "copy");
+      this.copyEl.removeClass("is-copied");
+    }, 1400);
+  }
+}

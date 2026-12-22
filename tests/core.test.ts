@@ -1,0 +1,697 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_TITLES,
+  buildFoldSnippet,
+  countLines,
+  formatMeta,
+  makeCodeFoldKey,
+  makeStateKey,
+  normaliseCodeSource,
+  normaliseLanguage,
+  parseCodeBlock,
+  parseDetailsOpening,
+  scanFencedCodeBlocks,
+  scanProseFolds,
+} from "../src/core";
+import { defaultTitle } from "../src/i18n";
+
+describe("default titles", () => {
+  it("uses the literal lowercase details label when no summary is given", () => {
+    expect(DEFAULT_TITLES).toEqual({ fold: "details", "fold-code": "details" });
+    expect(defaultTitle("fold")).toBe("details");
+    expect(defaultTitle("fold-code")).toBe("details");
+  });
+});
+
+describe("parseDetailsOpening", () => {
+  it("recognizes bare, open, and attributed details tags", () => {
+    expect(parseDetailsOpening("<details>")).toEqual({
+      explicitOpen: null,
+      summary: null,
+    });
+    expect(parseDetailsOpening("  <details open>  ")).toEqual({
+      explicitOpen: true,
+      summary: null,
+    });
+    expect(parseDetailsOpening('<details class="wide" open="open">')).toEqual({
+      explicitOpen: true,
+      summary: null,
+    });
+    expect(parseDetailsOpening('<details data-open="no">')).toEqual({
+      explicitOpen: null,
+      summary: null,
+    });
+  });
+
+  it("parses and sanitizes an inline summary", () => {
+    expect(
+      parseDetailsOpening("<details open><summary>Hello <code>world</code> &amp; more</summary>"),
+    ).toEqual({
+      explicitOpen: true,
+      summary: "Hello world & more",
+    });
+    expect(parseDetailsOpening("<details><summary>A &lt; B</summary>")).toEqual({
+      explicitOpen: null,
+      summary: "A < B",
+    });
+    expect(parseDetailsOpening("<details><summary>   spaced   out   </summary>")).toEqual({
+      explicitOpen: null,
+      summary: "spaced out",
+    });
+  });
+
+  it("rejects non-whole-line and malformed opening tags", () => {
+    expect(parseDetailsOpening("text <details>")).toBeNull();
+    expect(parseDetailsOpening("<details>ordinary text")).toBeNull();
+    expect(parseDetailsOpening("</details>")).toBeNull();
+    expect(parseDetailsOpening("<detail>")).toBeNull();
+    expect(parseDetailsOpening("")).toBeNull();
+  });
+});
+
+describe("normaliseLanguage", () => {
+  it("lowercases, strips the Prism class prefix, and rejects invalid values", () => {
+    expect(normaliseLanguage(" language-BASH ")).toBe("bash");
+    expect(normaliseLanguage("c++")).toBe("c++");
+    expect(normaliseLanguage("c#")).toBe("c#");
+    expect(normaliseLanguage("a b")).toBeNull();
+    expect(normaliseLanguage("")).toBeNull();
+    expect(normaliseLanguage(null)).toBeNull();
+    expect(normaliseLanguage("x".repeat(41))).toBeNull();
+  });
+});
+
+describe("normaliseCodeSource", () => {
+  it("removes exactly one trailing newline and normalises line endings", () => {
+    expect(normaliseCodeSource("a\r\nb\r\n")).toBe("a\nb");
+    expect(normaliseCodeSource("a\n\n")).toBe("a\n");
+    expect(normaliseCodeSource("a")).toBe("a");
+    expect(normaliseCodeSource("")).toBe("");
+  });
+});
+
+describe("parseCodeBlock", () => {
+  it("leaves an ordinary code block as one visible part", () => {
+    const source = "const x = 1;\nconsole.log(x);";
+    expect(parseCodeBlock(source, "详情")).toEqual({
+      parts: [{ type: "code", text: source, startLine: 0 }],
+      foldCount: 0,
+      hasFold: false,
+      cleanedSource: source,
+    });
+  });
+
+  it("folds only the lines after summary and before the closing tag", () => {
+    const source = [
+      "visible before",
+      "<details>",
+      "<summary>完整输出</summary>",
+      "User=demo",
+      "ExecStart=/usr/bin/node server.js",
+      "</details>",
+      "visible after",
+    ].join("\n");
+    expect(parseCodeBlock(source, "详情")).toEqual({
+      parts: [
+        { type: "code", text: "visible before", startLine: 0 },
+        {
+          type: "fold",
+          text: "User=demo\nExecStart=/usr/bin/node server.js",
+          startLine: 3,
+          openLine: 1,
+          closeLine: 5,
+          title: "完整输出",
+          explicitOpen: null,
+        },
+        { type: "code", text: "visible after", startLine: 6 },
+      ],
+      foldCount: 1,
+      hasFold: true,
+      cleanedSource: [
+        "visible before",
+        "User=demo",
+        "ExecStart=/usr/bin/node server.js",
+        "visible after",
+      ].join("\n"),
+    });
+  });
+
+  it("supports several independent details folds with open, inline summary, and attributes", () => {
+    const source = [
+      "top",
+      "<details open>",
+      "<summary>first</summary>",
+      "alpha",
+      "</details>",
+      "middle",
+      "  <details class=\"wide\"><summary>Second &amp; more</summary>",
+      "beta",
+      "  </details>  ",
+      "bottom",
+    ].join("\n");
+    const parsed = parseCodeBlock(source, "Details");
+    expect(parsed.foldCount).toBe(2);
+    expect(parsed.hasFold).toBe(true);
+    expect(parsed.parts.map((part) => part.type)).toEqual([
+      "code",
+      "fold",
+      "code",
+      "fold",
+      "code",
+    ]);
+    expect(parsed.parts[1]).toMatchObject({
+      text: "alpha",
+      startLine: 3,
+      openLine: 1,
+      closeLine: 4,
+      title: "first",
+      explicitOpen: true,
+    });
+    expect(parsed.parts[3]).toMatchObject({
+      text: "beta",
+      startLine: 7,
+      openLine: 6,
+      closeLine: 8,
+      title: "Second & more",
+      explicitOpen: null,
+    });
+    expect(parsed.cleanedSource).toBe("top\nalpha\nmiddle\nbeta\nbottom");
+  });
+
+  it("uses the supplied default title when summary is absent or empty", () => {
+    expect(
+      parseCodeBlock("<details>\nx\n</details>", "详情").parts[0],
+    ).toMatchObject({ type: "fold", title: "详情", text: "x" });
+    expect(
+      parseCodeBlock("<details>\n<summary> \t </summary>\ny\n</details>", "详情")
+        .parts[0],
+    ).toMatchObject({ type: "fold", title: "详情", text: "y" });
+  });
+
+  it("keeps surrounding blank lines and the indentation of hidden code", () => {
+    const source = [
+      "",
+      "<details>",
+      "<summary>spaced</summary>",
+      "  hidden",
+      "</details>",
+      "",
+      "tail",
+    ].join("\n");
+    const parsed = parseCodeBlock(source);
+    expect(parsed.parts).toEqual([
+      { type: "code", text: "", startLine: 0 },
+      {
+        type: "fold",
+        text: "  hidden",
+        startLine: 3,
+        openLine: 1,
+        closeLine: 4,
+        title: "spaced",
+        explicitOpen: null,
+      },
+      { type: "code", text: "\ntail", startLine: 5 },
+    ]);
+    expect(parsed.cleanedSource).toBe("\n  hidden\n\ntail");
+  });
+
+  it("treats unclosed openings and orphan closings as ordinary code", () => {
+    const unclosed = parseCodeBlock(
+      "before\n<details>\n<summary>oops</summary>\nhidden",
+    );
+    expect(unclosed).toEqual({
+      parts: [
+        {
+          type: "code",
+          text: "before\n<details>\n<summary>oops</summary>\nhidden",
+          startLine: 0,
+        },
+      ],
+      foldCount: 0,
+      hasFold: false,
+      cleanedSource: "before\n<details>\n<summary>oops</summary>\nhidden",
+    });
+    expect(parseCodeBlock("</details>\nstill visible").foldCount).toBe(0);
+  });
+
+  it("keeps an unmatched opening and its tail visible after a completed fold", () => {
+    const source = [
+      "<details>",
+      "<summary>first</summary>",
+      "alpha",
+      "</details>",
+      "normal",
+      "<details>",
+      "<summary>never</summary>",
+      "tail",
+    ].join("\n");
+    const parsed = parseCodeBlock(source);
+    expect(parsed.foldCount).toBe(1);
+    expect(parsed.parts[0]).toMatchObject({ type: "fold", text: "alpha" });
+    expect(parsed.parts[1]).toEqual({
+      type: "code",
+      text: "normal\n<details>\n<summary>never</summary>\ntail",
+      startLine: 4,
+    });
+    expect(parsed.cleanedSource).toBe(
+      "alpha\nnormal\n<details>\n<summary>never</summary>\ntail",
+    );
+  });
+
+  it("does not nest regions; an inner opening is hidden content", () => {
+    const source = [
+      "<details>",
+      "<summary>outer</summary>",
+      "<details>",
+      "<summary>inner</summary>",
+      "hidden",
+      "</details>",
+      "outside",
+    ].join("\n");
+    const parsed = parseCodeBlock(source);
+    expect(parsed.foldCount).toBe(1);
+    expect(parsed.parts[0]).toMatchObject({
+      type: "fold",
+      title: "outer",
+      text: "<details>\n<summary>inner</summary>\nhidden",
+      openLine: 0,
+      closeLine: 5,
+    });
+    expect(parsed.parts[1]).toEqual({
+      type: "code",
+      text: "outside",
+      startLine: 6,
+    });
+  });
+
+  it("only reacts to whole-line details tags", () => {
+    const source = [
+      'const example = "<details>";',
+      "// <details open>",
+      "const summary = '<summary>inline</summary>';",
+      "// </details>",
+    ].join("\n");
+    expect(parseCodeBlock(source).foldCount).toBe(0);
+  });
+});
+
+describe("buildFoldSnippet", () => {
+  it("builds a plain details/summary block with optional open attribute", () => {
+    expect(buildFoldSnippet("hello", "Details")).toBe(
+      "<details>\n<summary>Details</summary>\n\nhello\n</details>",
+    );
+    expect(buildFoldSnippet("hello", "详情", { initialOpen: true })).toBe(
+      "<details open>\n<summary>详情</summary>\n\nhello\n</details>",
+    );
+    expect(buildFoldSnippet("hello", "Details", { initialOpen: false })).toBe(
+      "<details>\n<summary>Details</summary>\n\nhello\n</details>",
+    );
+    const snippet = buildFoldSnippet("hello", "Details");
+    expect(snippet).not.toContain("```");
+    expect(snippet).not.toContain("<!--");
+    expect(snippet).not.toMatch(/^>/m);
+  });
+
+  it("leaves selected Markdown lines and fences exactly as selected", () => {
+    const markdown = "intro\n\n```bash\necho hi\n```\noutro";
+    expect(buildFoldSnippet(markdown, "日志")).toBe(
+      [
+        "<details>",
+        "<summary>日志</summary>",
+        "",
+        "intro",
+        "",
+        "```bash",
+        "echo hi",
+        "```",
+        "outro",
+        "</details>",
+      ].join("\n"),
+    );
+  });
+
+  it("uses the placeholder for a whitespace-only selection and omits an empty body", () => {
+    expect(
+      buildFoldSnippet("  \n", "详情", { placeholder: "在这里写入内容" }),
+    ).toBe(
+      "<details>\n<summary>详情</summary>\n\n在这里写入内容\n</details>",
+    );
+    expect(buildFoldSnippet("", "详情")).toBe(
+      "<details>\n<summary>详情</summary>\n</details>",
+    );
+  });
+
+  it("normalises line endings and outer blank lines without touching indentation", () => {
+    expect(buildFoldSnippet("one\r\ntwo\r\n\r\n", "Long\nTitle")).toBe(
+      "<details>\n<summary>Long Title</summary>\n\none\ntwo\n</details>",
+    );
+    expect(buildFoldSnippet("  indented\n", "T")).toBe(
+      "<details>\n<summary>T</summary>\n\n  indented\n</details>",
+    );
+  });
+
+  it("escapes HTML in the title and falls back for a whitespace-only title", () => {
+    expect(buildFoldSnippet("x", "<A & B>")).toBe(
+      "<details>\n<summary>&lt;A &amp; B&gt;</summary>\n\nx\n</details>",
+    );
+    expect(buildFoldSnippet("x", "a --> b")).toBe(
+      "<details>\n<summary>a --&gt; b</summary>\n\nx\n</details>",
+    );
+    expect(buildFoldSnippet("x", "   ")).toBe(
+      "<details>\n<summary>details</summary>\n\nx\n</details>",
+    );
+  });
+});
+
+describe("scanProseFolds", () => {
+  it("finds a details fold, trims edge blank lines, and keeps inner blanks", () => {
+    const doc = [
+      "# Tutorial",
+      "",
+      "<details>",
+      "<summary>完整日志</summary>",
+      "",
+      "first **paragraph**",
+      "",
+      "- item one",
+      "- item two",
+      "",
+      "</details>",
+      "after",
+    ].join("\n");
+    expect(scanProseFolds(doc)).toEqual([
+      {
+        openLine: 2,
+        closeLine: 10,
+        title: "完整日志",
+        explicitOpen: null,
+        body: "first **paragraph**\n\n- item one\n- item two",
+      },
+    ]);
+  });
+
+  it("parses open, inline summary, entities, indentation, and a localized default title", () => {
+    const doc = [
+      "  <details open><summary>Open <b>now</b></summary>",
+      "x",
+      "</details>",
+      "<details>",
+      "<summary>Closed &amp; safe</summary>",
+      "y",
+      "</details>",
+      "<details>",
+      "z",
+      "</details>",
+    ].join("\n");
+    expect(
+      scanProseFolds(doc, "详情").map(({ title, explicitOpen, body }) => ({
+        title,
+        explicitOpen,
+        body,
+      })),
+    ).toEqual([
+      { title: "Open now", explicitOpen: true, body: "x" },
+      { title: "Closed & safe", explicitOpen: null, body: "y" },
+      { title: "详情", explicitOpen: null, body: "z" },
+    ]);
+  });
+
+  it("ignores tags inside fenced code and keeps a fence in the body inert", () => {
+    const outside = [
+      "```md",
+      "<details>",
+      "<summary>fake</summary>",
+      "fake body",
+      "</details>",
+      "```",
+      "<details>",
+      "<summary>real</summary>",
+      "body",
+      "</details>",
+    ].join("\n");
+    const found = scanProseFolds(outside);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      openLine: 6,
+      closeLine: 9,
+      title: "real",
+      body: "body",
+    });
+
+    const fenceInBody = [
+      "<details>",
+      "<summary>Outer</summary>",
+      "```markdown",
+      "</details>",
+      "```",
+      "still hidden",
+      "</details>",
+      "visible",
+    ].join("\n");
+    expect(scanProseFolds(fenceInBody)).toEqual([
+      {
+        openLine: 0,
+        closeLine: 6,
+        title: "Outer",
+        explicitOpen: null,
+        body: "```markdown\n</details>\n```\nstill hidden",
+      },
+    ]);
+  });
+
+  it("requires whole-line tags and does not nest folds", () => {
+    const doc = [
+      "inline <details> text",
+      "<details>",
+      "<summary>Outer</summary>",
+      "<details>",
+      "<summary>Inner</summary>",
+      "hidden",
+      "</details>",
+      "outside",
+    ].join("\n");
+    const folds = scanProseFolds(doc);
+    expect(folds).toHaveLength(1);
+    expect(folds[0]).toMatchObject({
+      openLine: 1,
+      closeLine: 6,
+      title: "Outer",
+      explicitOpen: null,
+      body: "<details>\n<summary>Inner</summary>\nhidden",
+    });
+  });
+
+  it("ignores unmatched openings and orphan closings, then still finds a later fold", () => {
+    expect(
+      scanProseFolds(["before", "<details>", "<summary>never</summary>", "tail"].join("\n")),
+    ).toEqual([]);
+    expect(
+      scanProseFolds(["</details>", "still visible"].join("\n")),
+    ).toEqual([]);
+    const later = scanProseFolds(
+      [
+        "</details>",
+        "middle",
+        "<details>",
+        "<summary>later</summary>",
+        "x",
+        "</details>",
+        "after",
+      ].join("\n"),
+    );
+    expect(later).toHaveLength(1);
+    expect(later[0]).toMatchObject({
+      openLine: 2,
+      closeLine: 5,
+      title: "later",
+      body: "x",
+    });
+  });
+
+  it("skips YAML frontmatter and an unclosed fence, and normalises CRLF", () => {
+    const doc = [
+      "---",
+      'title: "<details>"',
+      "---",
+      "",
+      "<details>",
+      "<summary>Windows</summary>",
+      "line one",
+      "line two",
+      "</details>",
+    ].join("\r\n");
+    const folds = scanProseFolds(doc);
+    expect(folds).toHaveLength(1);
+    expect(folds[0]).toMatchObject({
+      title: "Windows",
+      explicitOpen: null,
+      body: "line one\nline two",
+    });
+    expect(
+      scanProseFolds(
+        [
+          "```bash",
+          "<details>",
+          "<summary>hidden</summary>",
+          "x",
+          "</details>",
+          "never closed",
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("source helpers", () => {
+  it("counts source lines, including a single empty source as zero", () => {
+    expect(countLines("")).toBe(0);
+    expect(countLines("one")).toBe(1);
+    expect(countLines("one\ntwo")).toBe(2);
+    expect(countLines("one\r\ntwo\r\n")).toBe(3);
+  });
+
+  it("formats localized metadata used by code-fold headers", () => {
+    expect(formatMeta("fold-code", "bash", "a", false, "en")).toBe("bash");
+    expect(formatMeta("fold-code", null, "a\nb\nc", true, "en")).toBe(
+      "text · 3 lines",
+    );
+    expect(formatMeta("fold-code", "python", "x", true, "zh")).toBe("python · 1 行");
+    expect(formatMeta("fold-code", null, "x", false, "zh")).toBe("纯文本");
+  });
+
+  it("produces deterministic keys that distinguish source, line and region kind", () => {
+    const a = makeStateKey("note.md", 4, "code-region-0", "same");
+    expect(a).toBe(makeStateKey("note.md", 4, "code-region-0", "same"));
+    expect(a).not.toBe(makeStateKey("note.md", 5, "code-region-0", "same"));
+    expect(a).not.toBe(makeStateKey("note.md", 4, "code-region-1", "same"));
+    expect(a).not.toBe(makeStateKey("other.md", 4, "code-region-0", "same"));
+    expect(makeStateKey("note.md", null, "code-region-0", "x")).toContain(
+      "|embedded|",
+    );
+  });
+});
+
+describe("scanFencedCodeBlocks", () => {
+  it("maps closed folds to absolute document lines and keeps one block per fence", () => {
+    const doc = [
+      "# Title",
+      "```bash",
+      "echo before",
+      "<details>",
+      "<summary>输出</summary>",
+      "echo hidden",
+      "</details>",
+      "echo after",
+      "```",
+      "between blocks",
+      "~~~~ json",
+      "<details open>",
+      "<summary>response</summary>",
+      "{}",
+      "</details>",
+      "~~~~",
+      "```ts",
+      "const noFolds = true",
+      "```",
+    ].join("\n");
+    const blocks = scanFencedCodeBlocks(doc);
+    expect(blocks).toHaveLength(3);
+    expect(blocks[0]).toMatchObject({
+      openLine: 1,
+      closeLine: 8,
+      language: "bash",
+      cleanedSource: "echo before\necho hidden\necho after",
+    });
+    expect(blocks[0]?.folds).toEqual([
+      {
+        index: 0,
+        openLine: 3,
+        bodyStartLine: 5,
+        closeLine: 6,
+        title: "输出",
+        text: "echo hidden",
+        explicitOpen: null,
+      },
+    ]);
+    expect(blocks[1]).toMatchObject({ openLine: 10, closeLine: 15, language: "json" });
+    expect(blocks[1]?.folds[0]).toMatchObject({
+      openLine: 11,
+      bodyStartLine: 13,
+      closeLine: 14,
+      explicitOpen: true,
+      title: "response",
+    });
+    expect(blocks[2]).toMatchObject({ language: "ts", folds: [] });
+  });
+
+  it("uses the localized title, normalizes CRLF, and skips an unclosed fence", () => {
+    const doc = [
+      "~~~~",
+      "<details>",
+      "line",
+      "</details>",
+      "~~~~",
+      "```",
+      "<details>",
+      "<summary>unclosed</summary>",
+    ].join("\r\n");
+    const blocks = scanFencedCodeBlocks(doc, "代码");
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.language).toBeNull();
+    expect(blocks[0]?.folds[0]).toMatchObject({
+      title: "代码",
+      text: "line",
+      explicitOpen: null,
+    });
+  });
+
+  it("does not mistake backtick info strings, indented text, or callout internals for fences", () => {
+    const doc = [
+      "Inline ```not a fence``` here",
+      "    ```bash",
+      "    <details>",
+      "    <summary>x</summary>",
+      "    y",
+      "    </details>",
+      "    ```",
+      "> ```bash",
+      "> <details>",
+      "> <summary>x</summary>",
+      "> y",
+      "> </details>",
+      "> ```",
+    ].join("\n");
+    expect(scanFencedCodeBlocks(doc)).toEqual([]);
+  });
+
+  it("keeps multiple folds in their authored order with unique stable keys", () => {
+    const doc = [
+      "```",
+      "a",
+      "<details>",
+      "<summary>first</summary>",
+      "hidden one",
+      "</details>",
+      "b",
+      "<details open>",
+      "<summary>second</summary>",
+      "hidden two",
+      "</details>",
+      "c",
+      "```",
+    ].join("\n");
+    const folds = scanFencedCodeBlocks(doc)[0]?.folds ?? [];
+    expect(
+      folds.map((fold) => [fold.index, fold.openLine, fold.closeLine, fold.title]),
+    ).toEqual([
+      [0, 2, 5, "first"],
+      [1, 7, 10, "second"],
+    ]);
+    expect(makeCodeFoldKey("note.md", 0, 0)).toBe("note.md|0|fold-0");
+    expect(makeCodeFoldKey("note.md", 0, 0)).not.toBe(makeCodeFoldKey("note.md", 0, 1));
+    expect(makeCodeFoldKey("note.md", null, 1)).toBe("note.md|embedded|fold-1");
+    expect(makeCodeFoldKey("note.md", null, 1, "first")).not.toBe(
+      makeCodeFoldKey("note.md", null, 1, "second"),
+    );
+  });
+});

@@ -1,0 +1,30 @@
+{
+  "name": "obsidian-foldable-content",
+  "version": "0.5.6",
+  "private": true,
+  "description": "Foldable, expandable details blocks for Obsidian Markdown and code output.",
+  "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/y-Adrian/foldable-content.git"
+  },
+  "homepage": "https://github.com/y-Adrian/foldable-content#readme",
+  "bugs": {
+    "url": "https://github.com/y-Adrian/foldable-content/issues"
+  },
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "tsc --noEmit",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

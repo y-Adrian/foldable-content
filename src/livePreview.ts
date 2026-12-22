@@ -1,0 +1,562 @@
+import {
+  Prec,
+  StateEffect,
+  StateField,
+  type Extension,
+  type EditorState,
+} from "@codemirror/state";
+import {
+  Decoration,
+  EditorView,
+  WidgetType,
+  type DecorationSet,
+} from "@codemirror/view";
+import {
+  Component,
+  MarkdownRenderer,
+  Notice,
+  editorInfoField,
+  editorLivePreviewField,
+  setIcon,
+  type App,
+} from "obsidian";
+import {
+  formatMeta,
+  makeCodeFoldKey,
+  scanFencedCodeBlocks,
+  scanProseFolds,
+  type ScannedCodeBlock,
+  type ScannedCodeFold,
+  type ScannedProseFold,
+} from "./core";
+import { defaultTitle, dynamicText, getUiLanguage } from "./i18n";
+import type { FoldableDetailsSettings } from "./settings";
+
+/** The part of the plugin the Live Preview extension needs. */
+export interface LivePreviewHost {
+  app: App;
+  settings: FoldableDetailsSettings;
+  getRememberedState(key: string): boolean | undefined;
+  rememberState(key: string, open: boolean): void;
+}
+
+interface SetOpenEffect {
+  key: string;
+  open: boolean;
+}
+
+interface LivePreviewValue {
+  decorations: DecorationSet;
+  /**
+   * Toggles made since the editor state was created. These keep a fold open
+   * while editing even when session-memory is disabled; that setting governs
+   * state remembered across view re-renders, not the immediate click result.
+   */
+  overrides: Map<string, boolean>;
+}
+
+const renderedProseComponents = new WeakMap<HTMLElement, Component>();
+const foldWidthObservers = new WeakMap<HTMLElement, ResizeObserver>();
+
+/**
+ * A block widget lives directly inside .cm-content, while the code block lines
+ * themselves may be narrowed by a theme or snippet. Match an actual code line
+ * so an expanded fold stays exactly as wide as the block around it.
+ */
+function syncFoldWidths(view: EditorView): void {
+  const sample = view.contentDOM.querySelector<HTMLElement>(
+    ".cm-line.HyperMD-codeblock",
+  );
+  const width = sample?.getBoundingClientRect().width ?? 0;
+  for (const fold of view.contentDOM.querySelectorAll<HTMLElement>(
+    ".fd-lp-fold",
+  )) {
+    if (width > 0) {
+      fold.style.width = `${width}px`;
+    } else {
+      fold.style.removeProperty("width");
+    }
+  }
+}
+
+/**
+ * A real `<details>` inside Live Preview, rebuilt from a whole-line
+ * `<details>` / `<summary>` fold. The body is Markdown, so it is rendered with Obsidian's own
+ * MarkdownRenderer rather than shown as source.
+ */
+class LivePreviewProseWidget extends WidgetType {
+  constructor(
+    private readonly host: LivePreviewHost,
+    private readonly sourcePath: string,
+    private readonly block: ScannedProseFold,
+    private readonly initialOpen: boolean,
+  ) {
+    super();
+  }
+
+  override eq(other: WidgetType): boolean {
+    return (
+      other instanceof LivePreviewProseWidget &&
+      other.host === this.host &&
+      other.sourcePath === this.sourcePath &&
+      other.block.openLine === this.block.openLine &&
+      other.block.closeLine === this.block.closeLine &&
+      other.block.explicitOpen === this.block.explicitOpen &&
+      other.initialOpen === this.initialOpen &&
+      other.block.title === this.block.title &&
+      other.block.body === this.block.body
+    );
+  }
+
+  override toDOM(): HTMLElement {
+    const details = document.createElement("details");
+    details.className = "fd-prose fd-lp-prose";
+    details.open = this.initialOpen;
+
+    const summary = document.createElement("summary");
+    summary.className = "fd-prose-summary";
+    summary.textContent = this.block.title;
+    details.appendChild(summary);
+
+    const content = document.createElement("div");
+    content.className = "fd-prose-content markdown-rendered";
+    details.appendChild(content);
+
+    const component = new Component();
+    renderedProseComponents.set(details, component);
+    component.load();
+    if (this.block.body.trim().length > 0) {
+      void MarkdownRenderer.render(
+        this.host.app,
+        this.block.body,
+        content,
+        this.sourcePath,
+        component,
+      ).catch(() => undefined);
+    }
+    return details;
+  }
+
+  override destroy(dom: HTMLElement): void {
+    const component = renderedProseComponents.get(dom);
+    if (!component) return;
+    renderedProseComponents.delete(dom);
+    component.unload();
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/**
+ * A header row rendered inside an otherwise normal code block. Collapsed
+ * regions replace all lines from the opening marker through the closing
+ * marker; expanded regions only replace the marker lines, leaving the code
+ * editable with Obsidian's regular CodeMirror highlighting.
+ */
+class LivePreviewFoldWidget extends WidgetType {
+  constructor(
+    private readonly controller: LivePreviewController,
+    private readonly sourcePath: string,
+    private readonly block: ScannedCodeBlock,
+    private readonly fold: ScannedCodeFold,
+    private readonly open: boolean,
+    private readonly showMeta: boolean,
+    private readonly showCopy: boolean,
+    private readonly metaText: string,
+  ) {
+    super();
+  }
+
+  override eq(other: WidgetType): boolean {
+    return (
+      other instanceof LivePreviewFoldWidget &&
+      other.controller === this.controller &&
+      other.sourcePath === this.sourcePath &&
+      other.block.openLine === this.block.openLine &&
+      other.fold.index === this.fold.index &&
+      other.open === this.open &&
+      other.showMeta === this.showMeta &&
+      other.showCopy === this.showCopy &&
+      other.metaText === this.metaText &&
+      other.fold.title === this.fold.title &&
+      other.block.cleanedSource === this.block.cleanedSource
+    );
+  }
+
+  private get stateKey(): string {
+    return makeCodeFoldKey(this.sourcePath, this.block.openLine, this.fold.index);
+  }
+
+  private toggle(view: EditorView): void {
+    this.controller.toggle(view, this.stateKey, !this.open);
+  }
+
+  private copy(button: HTMLButtonElement): void {
+    void this.copyText(button);
+  }
+
+  private async copyText(button: HTMLButtonElement): Promise<void> {
+    const text = dynamicText();
+    try {
+      // This control lives inside the fold's own header. It copies the hidden
+      // region, not the surrounding code block.
+      await navigator.clipboard.writeText(this.fold.text);
+      if (!button.isConnected) return;
+      button.setAttribute("aria-label", text.copied);
+      button.classList.add("is-copied");
+      setIcon(button, "check");
+      window.setTimeout(() => {
+        if (!button.isConnected) return;
+        button.setAttribute("aria-label", text.copyFold);
+        button.classList.remove("is-copied");
+        setIcon(button, "copy");
+      }, 1400);
+    } catch {
+      new Notice(text.copyFailed);
+    }
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "fd-lp-fold";
+    if (this.open) wrap.classList.add("is-open");
+    wrap.dataset.fdStateKey = this.stateKey;
+
+    const header = document.createElement("div");
+    header.className = "fd-code-fold-summary fd-lp-fold-header";
+    header.tabIndex = 0;
+    header.setAttribute("role", "button");
+    header.setAttribute("aria-expanded", String(this.open));
+    header.setAttribute(
+      "aria-label",
+      this.open ? `Collapse ${this.fold.title}` : `Expand ${this.fold.title}`,
+    );
+    wrap.appendChild(header);
+
+    const chevron = document.createElement("span");
+    chevron.className = "fd-code-fold-chevron";
+    chevron.setAttribute("aria-hidden", "true");
+    setIcon(chevron, "chevron-right");
+    header.appendChild(chevron);
+
+    const title = document.createElement("span");
+    title.className = "fd-code-fold-title";
+    title.textContent = this.fold.title;
+    header.appendChild(title);
+
+    if (this.showMeta) {
+      const meta = document.createElement("span");
+      meta.className = "fd-code-fold-meta";
+      meta.textContent = this.metaText;
+      header.appendChild(meta);
+    }
+
+    if (this.showCopy) {
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "fd-lp-fold-copy clickable-icon";
+      copy.setAttribute("aria-label", dynamicText().copyFold);
+      copy.setAttribute("data-tooltip-position", "top");
+      setIcon(copy, "copy");
+      copy.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.copy(copy);
+      });
+      copy.addEventListener("keydown", (event) => {
+        event.stopPropagation();
+      });
+      header.appendChild(copy);
+    }
+
+    header.addEventListener("click", (event) => {
+      if ((event.target as Element | null)?.closest(".fd-lp-fold-copy")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggle(view);
+    });
+    header.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    header.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggle(view);
+    });
+
+    // A block widget is a direct child of .cm-content, while Obsidian code
+    // lines can be narrowed by a theme (some use 90%). Match the width of an
+    // actual code line instead of assuming that the content area is the same.
+    const syncWidth = (): void => {
+      if (wrap.isConnected) syncFoldWidths(view);
+    };
+    window.requestAnimationFrame(syncWidth);
+    const resizeObserver = new ResizeObserver(syncWidth);
+    resizeObserver.observe(view.contentDOM);
+    foldWidthObservers.set(wrap, resizeObserver);
+
+    return wrap;
+  }
+
+  override destroy(dom: HTMLElement): void {
+    foldWidthObservers.get(dom)?.disconnect();
+    foldWidthObservers.delete(dom);
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/**
+ * Registers one StateField per plugin instance. The field is what makes the
+ * whole thing work in Live Preview: Markdown postprocessors only see rendered
+ * HTML, while Obsidian renders fenced code blocks as CodeMirror source lines.
+ */
+export class LivePreviewController {
+  private readonly rebuildEffect = StateEffect.define<{
+    clearOverrides: boolean;
+  }>();
+  private readonly setOpenEffect = StateEffect.define<SetOpenEffect>();
+  readonly stateField: StateField<LivePreviewValue>;
+  readonly extension: Extension;
+
+  constructor(private readonly host: LivePreviewHost) {
+    const rebuildEffect = this.rebuildEffect;
+    const setOpenEffect = this.setOpenEffect;
+    const build = (state: EditorState, overrides: Map<string, boolean>) =>
+      this.buildDecorations(state, overrides);
+
+    this.stateField = StateField.define<LivePreviewValue>({
+      create: (state) => ({
+        decorations: build(state, new Map()),
+        overrides: new Map(),
+      }),
+      update: (value, tr) => {
+        let overrides = value.overrides;
+        let force = tr.docChanged;
+
+        for (const effect of tr.effects) {
+          if (effect.is(setOpenEffect)) {
+            overrides = new Map(overrides);
+            overrides.set(effect.value.key, effect.value.open);
+            force = true;
+          } else if (effect.is(rebuildEffect)) {
+            // A settings refresh behaves like a fresh preview: manually opened
+            // regions reset unless session memory is enabled. A layout sync,
+            // by contrast, keeps in-editor overrides for this editor.
+            if (effect.value.clearOverrides) overrides = new Map();
+            force = true;
+          }
+        }
+
+        if (tr.selection) force = true;
+        const before = tr.startState.field(editorLivePreviewField, false);
+        const after = tr.state.field(editorLivePreviewField, false);
+        if (before !== after) force = true;
+        if (!force) return value;
+
+        return {
+          overrides,
+          decorations: build(tr.state, overrides),
+        };
+      },
+      provide: (field) =>
+        EditorView.decorations.from(field, (value) => value.decorations),
+    });
+    // Obsidian's built-in Live Preview renders raw HTML with its own block
+    // decorations. Our replacement must be consulted first, otherwise the
+    // built-in renderer wins and the Markdown inside <details> stays literal.
+    this.extension = [
+      Prec.highest(this.stateField),
+      EditorView.updateListener.of((update) => {
+        const win = update.view.dom.ownerDocument.defaultView;
+        if (!win) return;
+        win.requestAnimationFrame(() => {
+          if (update.view.dom.isConnected) syncFoldWidths(update.view);
+        });
+      }),
+    ];
+  }
+
+  /** Rebuild every currently mounted Markdown editor after a settings change. */
+  refreshEditors(): void {
+    this.rebuildEditors(true);
+  }
+
+  /**
+   * Re-read session state after switching panes or editor modes. The editor
+   * state itself is reused across reading view and Live Preview, so its
+   * decorations would otherwise show the state from before the switch.
+   */
+  syncEditors(): void {
+    this.rebuildEditors(false);
+  }
+
+  private rebuildEditors(clearOverrides: boolean): void {
+    this.host.app.workspace.iterateAllLeaves((leaf) => {
+      const view = leaf.view as unknown as { editor?: { cm?: EditorView } };
+      const editorView = view.editor?.cm;
+      if (!editorView) return;
+      try {
+        editorView.dispatch({
+          effects: this.rebuildEffect.of({ clearOverrides }),
+        });
+      } catch {
+        // A leaf can be in the middle of unloading; there is nothing to update.
+      }
+    });
+  }
+
+  toggle(view: EditorView, key: string, open: boolean): void {
+    this.host.rememberState(key, open);
+    view.dispatch({ effects: this.setOpenEffect.of({ key, open }) });
+  }
+
+  private buildDecorations(
+    state: EditorState,
+    overrides: Map<string, boolean>,
+  ): DecorationSet {
+    let livePreview = false;
+    try {
+      livePreview = state.field(editorLivePreviewField, false) === true;
+    } catch {
+      return Decoration.none;
+    }
+    if (!livePreview) return Decoration.none;
+
+    let sourcePath = "";
+    try {
+      sourcePath = state.field(editorInfoField, false)?.file?.path ?? "";
+    } catch {
+      // Inline editors without a file still get a stable per-editor state key.
+    }
+
+    const documentText = state.doc.toString();
+    let blocks: ScannedCodeBlock[];
+    let proseFolds: ScannedProseFold[];
+    try {
+      blocks = scanFencedCodeBlocks(
+        documentText,
+        defaultTitle("fold-code"),
+      );
+      proseFolds = scanProseFolds(documentText, defaultTitle("fold"));
+    } catch {
+      return Decoration.none;
+    }
+
+    const ranges = [];
+    const settings = this.host.settings;
+    const language = getUiLanguage();
+
+    // scanProseFolds treats an opener inside a pending fold as body text, so
+    // every fold it returns is already top-level.
+    for (const prose of proseFolds) {
+      const touched = state.selection.ranges.some((range) => {
+        const fromLine = state.doc.lineAt(range.from).number - 1;
+        const toLine = state.doc.lineAt(range.to).number - 1;
+        return fromLine <= prose.closeLine && toLine >= prose.openLine;
+      });
+      // With the cursor inside a prose fold, show its HTML source so it stays
+      // editable. Moving out replaces it with the rendered widget again.
+      if (touched) continue;
+      const from = state.doc.line(prose.openLine + 1).from;
+      const to = state.doc.line(prose.closeLine + 1).to;
+      ranges.push(
+        Decoration.replace({
+          widget: new LivePreviewProseWidget(
+            this.host,
+            sourcePath,
+            prose,
+            prose.explicitOpen ?? settings.defaultOpen,
+          ),
+          block: true,
+        }).range(from, to),
+      );
+    }
+
+    for (const block of blocks) {
+      if (block.folds.length === 0) continue;
+      if (
+        proseFolds.some(
+          (prose) =>
+            block.openLine <= prose.closeLine &&
+            block.closeLine >= prose.openLine,
+        )
+      ) {
+        // A fenced block inside a prose-fold widget is rendered by
+        // MarkdownRenderer and handled by the normal Markdown postprocessor.
+        continue;
+      }
+
+      for (const fold of block.folds) {
+        const key = makeCodeFoldKey(sourcePath, block.openLine, fold.index);
+        const remembered = this.host.getRememberedState(key);
+        const open =
+          remembered ??
+          overrides.get(key) ??
+          fold.explicitOpen ??
+          settings.defaultOpen;
+
+        const opener = state.doc.line(fold.openLine + 1);
+        const closer = state.doc.line(fold.closeLine + 1);
+        const metaText = formatMeta(
+          "fold-code",
+          block.language,
+          fold.text,
+          settings.showLineCount,
+          language,
+        );
+        const widget = new LivePreviewFoldWidget(
+          this,
+          sourcePath,
+          block,
+          fold,
+          open,
+          settings.showLineCount,
+          settings.showCopyButton,
+          metaText,
+        );
+
+        if (open) {
+          const body = state.doc.line(fold.bodyStartLine + 1);
+          ranges.push(
+            Decoration.replace({ widget, block: true, inclusiveEnd: false }).range(
+              opener.from,
+              body.from,
+            ),
+          );
+          // A replacement that spans into the body's line start makes
+          // Obsidian skip its code-block line decoration for that first line.
+          // Restore the same classes so it keeps the code font, background,
+          // padding, and measured line height.
+          ranges.push(
+            Decoration.line({
+              class: "HyperMD-codeblock HyperMD-codeblock-bg",
+            }).range(body.from),
+          );
+          ranges.push(
+            Decoration.replace({}).range(
+              closer.from,
+              Math.min(state.doc.length, closer.to + 1),
+            ),
+          );
+        } else {
+          ranges.push(
+            Decoration.replace({ widget, inclusive: false }).range(
+              opener.from,
+              closer.to,
+            ),
+          );
+        }
+      }
+    }
+
+    if (ranges.length === 0) return Decoration.none;
+    return Decoration.set(ranges, true);
+  }
+}

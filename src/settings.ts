@@ -1,0 +1,143 @@
+import { App, PluginSettingTab, Setting } from "obsidian";
+import { t } from "./i18n";
+import type FoldableDetailsPlugin from "./main";
+
+export interface FoldableDetailsSettings {
+  /** Initial state for prose and code folds without an `open` attribute. */
+  defaultOpen: boolean;
+  /** Keep code-fold toggles for the app session so re-renders do not reset them. */
+  rememberState: boolean;
+  showLineCount: boolean;
+  showCopyButton: boolean;
+}
+
+export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
+  defaultOpen: false,
+  rememberState: true,
+  showLineCount: true,
+  showCopyButton: true,
+};
+
+export class FoldableDetailsSettingTab extends PluginSettingTab {
+  constructor(
+    app: App,
+    private readonly plugin: FoldableDetailsPlugin,
+  ) {
+    super(app, plugin);
+  }
+
+  override display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+
+    containerEl.createEl("h2", { text: t("Foldable Content 设置", "Foldable Content settings") });
+
+    new Setting(containerEl)
+      .setName(t("默认展开折叠内容", "Expand folds by default"))
+      .setDesc(
+        t(
+          "控制正文与代码块内没有 open 属性的 <details>，也决定“将选中内容包进折叠块”命令插入的折叠块是否带 open 属性。显式写在源码里的 <details open> 始终优先。",
+          "Controls prose and code-block folds without an open attribute, and whether the wrap-selection command inserts <details open>. An explicit open attribute in the note always wins.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.defaultOpen).onChange(async (value) => {
+          this.plugin.settings.defaultOpen = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshPreviews();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(
+        t("在本次会话中记住代码内折叠状态", "Remember code-fold state for this session"),
+      )
+      .setDesc(
+        t(
+          "记住你在代码块内手动展开或折叠的选择，视图重绘时不会丢失；重启 Obsidian 后重置。",
+          "Keeps your manual open/closed choice for code-block regions when a view re-renders. Resets when Obsidian restarts.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.rememberState).onChange(async (value) => {
+          this.plugin.settings.rememberState = value;
+          if (!value) this.plugin.clearRememberedState();
+          await this.plugin.saveSettings();
+          this.plugin.refreshPreviews();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t("显示语言与行数", "Show language and line count"))
+      .setDesc(
+        t(
+          "在代码块内折叠栏的标题旁显示代码语言和隐藏的行数。",
+          "Shows the code language and hidden line count beside a code-fold title.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showLineCount).onChange(async (value) => {
+          this.plugin.settings.showLineCount = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshPreviews();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t("显示复制代码按钮", "Show code copy button"))
+      .setDesc(
+        t(
+          "阅读视图显示整块代码的复制按钮；Live Preview 折叠状态的折叠栏按钮只复制被折叠的行，展开后隐藏。",
+          "Shows a button for the complete code block in Reading view. In Live Preview, the collapsed fold header copies only its folded lines and hides when expanded.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showCopyButton).onChange(async (value) => {
+          this.plugin.settings.showCopyButton = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshPreviews();
+        }),
+      );
+
+    const hint = containerEl.createDiv({ cls: "fd-settings-hint" });
+    hint.createEl("p", {
+      text: t(
+        "正文与代码块使用同一种折叠标签：单独一行写 <details>，下一行写 <summary>标题</summary>，正文之后单独一行写 </details>。正文折叠不需要 >，也不需要代码围栏；正文照常按 Markdown 渲染。",
+        "Prose and code blocks use the same folding tags: write <details> on its own line, <summary>Title</summary> on the next line, and </details> after the body. Prose folds need no > and no code fence; the body is still rendered as Markdown.",
+      ),
+    });
+    const prose = hint.createEl("pre");
+    prose.createEl("code", {
+      text:
+        "<details>\n" +
+        "<summary>查看完整输出</summary>\n\n" +
+        "这里写 Markdown，可以放列表、图片或代码块。\n" +
+        "</details>",
+    });
+
+    hint.createEl("p", {
+      text: t(
+        "代码块内折叠：在围栏代码块中，只把选中的行放进 <details> 和 </details> 之间；未标记的代码保持可见。",
+        "Code-block folds wrap only the selected lines in <details> and </details> inside a fenced code block. Unmarked code stays visible.",
+      ),
+    });
+    const block = hint.createEl("pre");
+    block.createEl("code", {
+      text:
+        "```bash\n" +
+        'echo "visible before"\n' +
+        "<details>\n" +
+        "<summary>完整日志</summary>\n" +
+        "journalctl -u demo-api --no-pager\n" +
+        "</details>\n" +
+        'echo "visible after"\n' +
+        "```",
+    });
+    hint.createEl("p", {
+      text: t(
+        "写 <details open> 可默认展开。没有 open 属性时使用上方的“默认展开折叠内容”设置。一个代码块内可以有多个折叠区域；折叠区域不能嵌套。",
+        "Write <details open> to expand by default. Without the open attribute, the Expand folds by default setting applies. Code may contain several regions; folds cannot be nested.",
+      ),
+    });
+  }
+}

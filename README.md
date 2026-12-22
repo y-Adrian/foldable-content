@@ -1,0 +1,207 @@
+# Foldable Content
+
+作者：Adrian Tobar
+
+GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable-content) · [问题反馈](https://github.com/y-Adrian/foldable-content/issues)
+
+**Foldable Content** 是一个 Obsidian 插件，让教程正文只保留主线，把长日志、完整命令输出和补充说明留给想深挖的读者。正文与代码块内折叠使用**同一套 `<details>` / `<summary>` 标签**：
+
+- **正文折叠**：在笔记正文里写 `<details>`、`<summary>标题</summary>` 和 `</details>`。不需要在每行前面加 `>`，也不占用代码围栏语法；里面可以正常写列表、表格、公式、图片和普通代码块。
+- **代码块内局部折叠**：在普通围栏代码块中写同一组标签，只包住需要隐藏的代码行；代码块其它部分仍然一直显示，不会把整个代码块变成一个折叠单元。阅读视图和 Live Preview 都支持。
+
+![只折叠代码块中间长输出的效果](docs/demo-code-fold.png)
+
+> **从 v0.4 升级：** v0.5 将折叠语法统一回 `<details>` / `<summary>` 标签。v0.4 的 `<!-- fold: ... -->` / `<!-- /fold -->` 注释写法不再触发折叠。迁移时把开始注释改成 `<details>`（要默认展开就写 `<details open>`），在下一行补上 `<summary>标题</summary>`，并把结束注释改成 `</details>`。
+
+> **v0.5.4 修复：** 在 Live Preview 中展开代码块内的折叠时，去掉折叠标题上下的多余空行；折叠后的第一行正文继续保持代码块的字体、背景、缩进和行号对齐。展开后的折叠栏与代码区无缝连续，不再显示右侧的语言/行数、复制按钮或分隔线；折叠状态下仍保留这些信息。
+
+> **v0.5.5 改动：** Live Preview 中折叠状态的折叠栏复制按钮现在只复制被折叠的代码行，不再复制整段代码；按钮的提示文字为“复制折叠内容”。展开后的折叠栏会匹配相邻代码行的宽度，兼容通过主题或 CSS 片段缩窄代码行的显示效果。
+
+> **v0.5.6 改动：** 插件与仓库更名为 **Foldable Content**（插件 ID 为 `foldable-content`）；桌面插件，`isDesktopOnly` 已设为 `true`。
+
+## 安装
+
+### 先试用演示仓库
+
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.6.zip)。
+2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
+3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
+4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
+
+演示仓库已包含已构建的插件、示例笔记和推荐设置，默认使用阅读视图。第一次启动仍可能看到信任提示，这是 Obsidian 对新仓库的正常防护。
+
+### 安装到现有仓库
+
+1. 关闭 Obsidian（或确认已经备份原有同名插件）。
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.6.zip)，把其中的 `foldable-content` 文件夹放到：
+
+   ```text
+   <你的仓库>/.obsidian/plugins/foldable-content/
+   ```
+
+   该文件夹内应直接看到 `main.js`、`manifest.json`、`styles.css`。
+
+3. 重新启动 Obsidian，打开 **设置 → 第三方插件 / Community plugins**，关闭受限模式并启用 **Foldable Content**。
+
+在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
+
+要求 Obsidian **1.5.12 或更高版本**。v0.5.6 已在 macOS 桌面版 **1.5.12**、**1.14.4** 和 **1.15.1** 上实际验证（包括 Live Preview 的行号显示）；本版本仅支持桌面端。
+
+## 用法
+
+### 正文折叠：`<details>` + `<summary>`
+
+正文不需要 `>`，也不需要先用代码围栏包起来。直接用单独一行 `<details>` 开始，下一行写标题，正文结束后用 `</details>` 关闭：
+
+````markdown
+<details>
+<summary>查看完整输出</summary>
+
+先在服务器上确认几个字段：
+
+- 检查项一
+- 检查项二
+
+```bash
+systemctl cat demo-api
+```
+
+**结论：** 这里仍然是普通 Markdown。
+</details>
+````
+
+- `<details>` 默认折叠；写成 `<details open>` 则初始展开。`<summary>` 与正文之间留一个空行，`<details>`、`<summary>` 和 `</details>` 各自独占一行。
+- 也可以写成 `<details open><summary>标题</summary>`；没有 `<summary>` 时使用小写 `details` 作为默认标题。
+- 标签之间的内容按普通 Markdown 渲染：支持列表、表格、公式、图片、提示框和普通围栏代码块。代码块里即使出现 `<details>` 文本也不会被误认为正文折叠。
+- 折叠区域里的另一组 `<details>` 不会被识别成嵌套折叠；需要收起一长段内容时，写一层就够了。未闭合的标签不会生成折叠区域。
+- 在 Live Preview 中，插件会把正文折叠渲染成可点击的折叠单元；要修改正文时请切到**源码模式**（命令面板里的 Toggle source mode），或者把光标定位进该块行范围内，此时会暂时显示原始源码。移开光标后恢复渲染。
+
+展开后的样子（演示仓库里的“完整的检查记录”）：
+
+![展开的 Markdown 折叠块，里面包含普通代码块](docs/demo-markdown-fold.png)
+
+### 代码块内局部折叠：同一组标签写在代码块里
+
+在一个**普通的围栏代码块**中，用同一组 `<details>`、`<summary>` 和 `</details>` 包住要隐藏的代码行。标签之外的内容仍然是普通可见代码：
+
+````markdown
+```bash
+$ npm run build
+<details>
+<summary>完整编译输出</summary>
+> demo-api@0.4.2 build
+> tsc --noEmit && node scripts/bundle.mjs
+
+✓ TypeScript 类型检查通过
+Build finished successfully.
+</details>
+$ echo $?
+0
+```
+````
+
+渲染后，`$ npm run build` 和 `$ echo $?` / `0` 一直可见；中间折叠栏可以单独展开。**这是代码块中一段内容的折叠，不是整个代码块折叠。** 同一个代码块里可以写多个独立区域；区域不能嵌套，嵌套的开头标签会当作普通内容隐藏，未配对的标签会原样显示在代码中。
+
+代码块本身的围栏语言（如 `bash`、`json`）决定高亮语言。标签之外的代码会继续高亮，折叠区域展开后也使用同一语言。语言未知或没有写语言时按纯文本显示。
+
+| 写法 | 作用 |
+| --- | --- |
+| `<details>` | 开始一个折叠区域，默认折叠（受设置影响） |
+| `<details open>` | 开始一个折叠区域并默认展开 |
+| `<summary>标题</summary>` | 折叠栏标题；建议单独一行，也可以紧跟在 `<details>` 后面；没有时正文和代码块都默认显示 `details` |
+| `</details>` | 结束当前折叠区域，必须独占一行 |
+
+正文和代码块使用完全相同的标签。例如，下面只包住 JSON 的 `checks` 字段：
+
+````markdown
+```json
+{
+  "service": "demo-api",
+  "status": "ready",
+  <details open>
+  <summary>健康检查明细</summary>
+  "checks": { "database": "ok", "cache": "ok", "disk": "ok" },
+  </details>
+  "release": "0.4.2"
+}
+```
+````
+
+**初始状态优先级：** 正文和代码块内折叠都以源码里的 `<details open>` 为优先；没有 `open` 属性时使用设置里的“默认展开折叠内容”。代码块内还可用“记住本次会话中的代码内折叠状态”保留手动切换；正文折叠的手动切换不跨视图保存。
+
+### 设置
+
+在 **设置 → Foldable Content** 中：
+
+| 设置 | 默认 | 说明 |
+| --- | --- | --- |
+| 默认展开折叠内容 / Expand folds by default | 关 | 没有 `open` 属性的正文与代码块内折叠使用它；也决定“将选中内容包进折叠块”命令插入 `<details open>` 还是 `<details>`。源码里的 `open` 属性优先 |
+| 在本次会话中记住代码内折叠状态 / Remember code-fold state for this session | 开 | 视图重绘、切换阅读视图与 Live Preview 时保留代码区域内折叠的手动切换；重启 Obsidian 后重置为源码/设置状态 |
+| 显示语言与行数 / Show language and line count | 开 | 在折叠状态的代码折叠栏右侧显示 `bash · 11 lines`、`JSON · 9 lines` 等；展开后隐藏，让代码区保持连续 |
+| 显示复制代码按钮 / Show code copy button | 开 | 阅读视图的代码块复制按钮复制完整代码（包括隐藏部分）；Live Preview 折叠状态的折叠栏复制按钮只复制折叠内容，展开后隐藏 |
+
+![Foldable Content 设置页](docs/settings.png)
+
+### 复制与命令
+
+- 在阅读视图中，代码块右上角的复制按钮复制的是**移除 `<details>`、`<summary>`、`</details>` 标签后的完整代码**，不是当前可见的片段。
+- 在 Live Preview 中，折叠状态的折叠栏右侧复制按钮只复制**被折叠的代码行**（不含标签或 `<summary>` 行）；展开后这个按钮隐藏，让代码区保持连续。折叠和复制都不会改动笔记源码。
+- 命令面板里有一个命令：**Foldable Content: 将选中内容包进折叠块**。选中一段 Markdown 再执行，它会保留选区原有的 Markdown，并用 `<details>` / `<summary>` / `</details>` 包起来；**不会给每一行添加 `>`，也不会把正文放进代码围栏**。没有选区时会插入带占位文字的折叠块；默认是折叠还是展开，由上面的“默认展开折叠内容”设置决定。
+- 正文折叠的手动展开状态不会写入源码；切换视图或重新渲染后会回到源码中的 `open` 属性或“默认展开折叠内容”设置决定的状态。只有代码块内的折叠状态会在本次会话中记住。
+- 命令默认没有绑定快捷键；编辑器里的命令名称会跟随 Obsidian 界面语言。
+
+## 演示仓库
+
+[`examples/demo-vault`](examples/demo-vault) 可以直接作为 Obsidian 仓库打开。`折叠示例.md` 演示了：
+
+- 默认折叠的正文折叠（`<details>`）：内部有列表、多个 bash 代码块、粗体结论和普通 Markdown；
+- 一个 bash 代码块中只折叠中间的长构建日志，首行命令和末尾退出码仍然可见；
+- 一个 JSON 代码块中只折叠 `checks` 字段，并用 `<details open>` 初始展开；
+- 默认展开的正文折叠（`<details open>`）写作建议，展示 Markdown 排版。
+
+`npm run package` 会把最新的插件构建复制进演示仓库，并重新生成 `release/` 下的两个压缩包。
+
+## 已知限制与说明
+
+- **折叠区域不嵌套。** 正文与代码块都只识别成对的最外层标签；折叠区域里的另一对标签会被当作普通内容，未配对的标签保留原样。
+- **Live Preview 中的正文折叠由插件按源码行范围渲染。** 插件把 Markdown 正文渲染进可折叠的 DOM；在 Live Preview 中它是可点击的渲染单元，因此要编辑正文内容请使用源码模式。把光标定位进该块行范围时，Live Preview 会暂时显示原始源码。
+- 阅读视图和 Live Preview 的代码块内折叠分别由 Markdown 后处理器和 CodeMirror 扩展处理；代码块内嵌在正文折叠区域中时也能局部折叠。若使用会自定义编辑器或渲染流程的第三方插件，兼容性不保证。
+- 代码块内的手动展开/折叠状态只保留在本次 Obsidian 会话中，不写入笔记源码或设置文件；重启后回到源码标记与默认设置决定的状态。正文折叠的手动状态不会被插件保存，重新渲染后回到渲染时的初始状态。
+- 代码块内折叠状态按文件、代码块起始行（嵌入预览使用内容摘要）和该块内第几个折叠区域区分。编辑代码时不会因为改变文本摘要而把正在编辑的区域突然折叠；但如果增删折叠区域、移动顶层代码块，之前的会话状态可能不再对应。
+- 正文折叠依赖插件的后处理器与 Live Preview 扩展；在普通 Markdown 渲染器、导出 PDF 后或 Obsidian Publish 中不保证还能交互折叠，也不保证正文折叠区域内的 Markdown 按 Obsidian 的方式渲染。
+- 当前没有“展开全部 / 折叠全部”命令，也不会跨重启保存每篇笔记的打开状态。
+
+## 开发
+
+需要 Node.js 22+ 和 npm。
+
+```bash
+npm install
+npm test             # 33 项单元测试
+npm run check        # TypeScript 类型检查
+npm run build        # 生成根目录 main.js
+npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）
+npm run package      # 构建 + 更新演示仓库 + 写入 release/ 压缩包
+```
+
+项目结构：
+
+```text
+src/
+  core.ts            解析正文/代码块内共用的 <details> 标签、扫描围栏、格式化元信息、
+                     构建选区折叠块、生成代码折叠的稳定状态键
+  i18n.ts            中文/英文界面文本
+  settings.ts        设置数据与设置页
+  main.ts            阅读视图后处理器、代码块折叠视图、展开状态、复制和执行命令
+  livePreview.ts     Live Preview 的 CodeMirror 扩展：正文与代码块内折叠、状态同步
+styles.css           折叠样式（阅读视图、Live Preview）
+tests/core.test.ts   单元测试
+examples/demo-vault  可直接打开的示例仓库
+scripts/package.mjs  无第三方依赖的 zip 打包脚本
+docs/                README 截图
+RELEASING.md         发布到 GitHub 与 Obsidian 社区目录的清单
+```
+
+## 许可
+
+[MIT](LICENSE)

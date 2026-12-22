@@ -1,0 +1,596 @@
+export type FoldKind = "fold" | "fold-code";
+
+export const DEFAULT_TITLES: Record<FoldKind, string> = {
+  fold: "details",
+  "fold-code": "details",
+};
+
+const LANGUAGE_PATTERN = /^[a-z0-9_+#.-]+$/i;
+
+export function normaliseLanguage(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const cleaned = value.trim().toLowerCase().replace(/^language-/, "");
+  return cleaned.length > 0 && cleaned.length <= 40 && LANGUAGE_PATTERN.test(cleaned)
+    ? cleaned
+    : null;
+}
+
+const DETAILS_OPEN_RE = /^\s*<details\b([^>]*)>\s*(.*?)\s*$/i;
+const SUMMARY_LINE_RE = /^\s*<summary\b[^>]*>(.*?)<\/summary>\s*$/i;
+const SUMMARY_INLINE_RE = /^<summary\b[^>]*>(.*?)<\/summary>$/i;
+const DETAILS_CLOSE_RE = /^\s*<\/details>\s*$/i;
+
+export interface DetailsOpening {
+  /** `true` for `<details open>`, `null` when the open attribute is absent. */
+  explicitOpen: boolean | null;
+  /** Plain-text summary if `<summary>...</summary>` was on the opening line. */
+  summary: string | null;
+}
+
+function summaryText(raw: string): string {
+  return raw
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (whole, entity: string) => {
+      const name = entity.toLowerCase();
+      if (name === "amp") return "&";
+      if (name === "lt") return "<";
+      if (name === "gt") return ">";
+      if (name === "quot") return '"';
+      if (name === "apos") return "'";
+      if (name === "nbsp") return " ";
+      const numeric = name.startsWith("#x")
+        ? Number.parseInt(name.slice(2), 16)
+        : name.startsWith("#")
+          ? Number.parseInt(name.slice(1), 10)
+          : Number.NaN;
+      return Number.isFinite(numeric) && numeric > 0 && numeric <= 0x10ffff
+        ? String.fromCodePoint(numeric)
+        : whole;
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Parse a whole-line `<details>` opener. `<details>`, `<details open>` and
+ * `<details open="open">` are accepted. A complete `<summary>Title</summary>`
+ * may follow on the same line; otherwise it is read from the next line.
+ */
+export function parseDetailsOpening(line: string): DetailsOpening | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+  const match = DETAILS_OPEN_RE.exec(trimmed);
+  if (!match) return null;
+
+  const attrs = match[1] ?? "";
+  const rest = (match[2] ?? "").trim();
+  let summary: string | null = null;
+  if (rest.length > 0) {
+    const inline = SUMMARY_INLINE_RE.exec(rest);
+    if (!inline) return null;
+    summary = summaryText(inline[1] ?? "");
+  }
+
+  return {
+    explicitOpen: /(?:^|\s)open(?=\s|=|$)/i.test(attrs) ? true : null,
+    summary,
+  };
+}
+
+function parseSummaryLine(line: string): string | null {
+  const match = SUMMARY_LINE_RE.exec(line);
+  return match ? summaryText(match[1] ?? "") : null;
+}
+
+/** One visible code segment or one folded region of a fenced code block. */
+export type CodeBlockPart =
+  | {
+      type: "code";
+      /** The source lines of this part, joined with `\n` but without a final newline. */
+      text: string;
+      /** Zero-based line index of the first line within the original code block. */
+      startLine: number;
+    }
+  | {
+      type: "fold";
+      /** The hidden lines, joined with `\n` but without a final newline. */
+      text: string;
+      /** Zero-based line index of the first hidden line within the original code block. */
+      startLine: number;
+      /** Zero-based line index of the `<details>` line within the code block. */
+      openLine: number;
+      /** Zero-based line index of the `</details>` line within the code block. */
+      closeLine: number;
+      title: string;
+      /** `true` when the `<details>` tag has an `open` attribute, else `null`. */
+      explicitOpen: boolean | null;
+    };
+
+export interface ParsedCodeBlock {
+  /** Alternating visible code segments and folded regions, in source order. */
+  parts: CodeBlockPart[];
+  foldCount: number;
+  hasFold: boolean;
+  /** The whole block with successful fold marker lines removed. Used by Copy. */
+  cleanedSource: string;
+}
+
+/**
+ * Convert rendered code text (which normally carries a trailing newline) into
+ * the source accepted by `parseCodeBlock`. Only one trailing newline is
+ * removed, so deliberate blank lines at the end of a snippet are preserved.
+ */
+export function normaliseCodeSource(text: string): string {
+  const normalised = text.replace(/\r\n?/g, "\n");
+  return normalised.endsWith("\n") ? normalised.slice(0, -1) : normalised;
+}
+
+/**
+ * Find fold regions delimited by whole-line HTML details tags:
+ *
+ *   <details>
+ *   <summary>完整输出</summary>
+ *   ...
+ *   </details>
+ *
+ * `<details open>` starts expanded. The `<summary>` may be on the next line
+ * or immediately after the opening tag on the same line. Unmatched tags are
+ * left visible as ordinary code. A nested opening tag inside an open region is
+ * treated as content, not as another fold.
+ */
+export function parseCodeBlock(
+  source: string,
+  defaultTitle: string = DEFAULT_TITLES["fold-code"],
+): ParsedCodeBlock {
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const parts: CodeBlockPart[] = [];
+  let visibleStart = 0;
+  let pending: {
+    openLine: number;
+    bodyStart: number;
+    title: string;
+    explicitOpen: boolean | null;
+  } | null = null;
+  let foldCount = 0;
+  let index = 0;
+
+  while (index < lines.length) {
+    const line = lines[index] ?? "";
+    if (pending === null) {
+      const opening = parseDetailsOpening(line);
+      if (!opening) {
+        index += 1;
+        continue;
+      }
+
+      if (index > visibleStart) {
+        parts.push({
+          type: "code",
+          text: lines.slice(visibleStart, index).join("\n"),
+          startLine: visibleStart,
+        });
+      }
+
+      let bodyStart = index + 1;
+      let title = opening.summary;
+      if (title === null && bodyStart < lines.length) {
+        const summary = parseSummaryLine(lines[bodyStart] ?? "");
+        if (summary !== null) {
+          title = summary;
+          bodyStart += 1;
+        }
+      }
+      pending = {
+        openLine: index,
+        bodyStart,
+        title: title || defaultTitle,
+        explicitOpen: opening.explicitOpen,
+      };
+      index = bodyStart;
+      continue;
+    }
+
+    if (DETAILS_CLOSE_RE.test(line)) {
+      parts.push({
+        type: "fold",
+        text: lines.slice(pending.bodyStart, index).join("\n"),
+        startLine: pending.bodyStart,
+        openLine: pending.openLine,
+        closeLine: index,
+        title: pending.title,
+        explicitOpen: pending.explicitOpen,
+      });
+      foldCount += 1;
+      pending = null;
+      visibleStart = index + 1;
+    }
+    index += 1;
+  }
+
+  if (pending !== null) {
+    // The opening tag was never closed: keep the whole tail visible.
+    parts.push({
+      type: "code",
+      text: lines.slice(pending.openLine).join("\n"),
+      startLine: pending.openLine,
+    });
+  } else if (visibleStart < lines.length) {
+    parts.push({
+      type: "code",
+      text: lines.slice(visibleStart).join("\n"),
+      startLine: visibleStart,
+    });
+  }
+
+  // A completed fold followed by an unmatched opening can leave two adjacent
+  // visible code pieces. Re-join them so the unmatched marker is truly plain
+  // code, with no artificial fold-bar separator in the middle of the block.
+  const mergedParts: CodeBlockPart[] = [];
+  for (const part of parts) {
+    const previous = mergedParts[mergedParts.length - 1];
+    if (previous?.type === "code" && part.type === "code") {
+      previous.text = `${previous.text}\n${part.text}`;
+    } else {
+      mergedParts.push({ ...part });
+    }
+  }
+
+  return {
+    parts: mergedParts,
+    foldCount,
+    hasFold: foldCount > 0,
+    cleanedSource: mergedParts.map((part) => part.text).join("\n"),
+  };
+}
+
+/** A successfully closed fold, with positions relative to the whole document. */
+export interface ScannedCodeFold {
+  /** Zero-based ordinal among the folds in this code block. */
+  index: number;
+  /** Zero-based document line index of the opening `<details>` tag. */
+  openLine: number;
+  /** Zero-based document line index of the first body line. */
+  bodyStartLine: number;
+  /** Zero-based document line index of the closing `</details>` tag. */
+  closeLine: number;
+  title: string;
+  text: string;
+  explicitOpen: boolean | null;
+}
+
+/** A fenced code block found by `scanFencedCodeBlocks`. */
+export interface ScannedCodeBlock {
+  /** Zero-based document line index of the opening fence. */
+  openLine: number;
+  /** Zero-based document line index of the closing fence. */
+  closeLine: number;
+  language: string | null;
+  /** Everything between the fences, without a final newline. */
+  source: string;
+  cleanedSource: string;
+  parts: CodeBlockPart[];
+  folds: ScannedCodeFold[];
+}
+
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+/**
+ * Find fenced code blocks and the closed fold regions inside them, with the
+ * document line positions needed by a Live Preview CodeMirror extension.
+ *
+ * This intentionally only understands fenced blocks. Callouts and other
+ * Markdown containers render their own child Markdown through the normal
+ * postprocessor, so they do not need to be scanned here.
+ */
+export function scanFencedCodeBlocks(
+  documentText: string,
+  defaultTitle: string = DEFAULT_TITLES["fold-code"],
+): ScannedCodeBlock[] {
+  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: ScannedCodeBlock[] = [];
+  let cursor = 0;
+
+  while (cursor < lines.length) {
+    const opener = FENCE_OPEN.exec(lines[cursor] ?? "");
+    if (!opener) {
+      cursor += 1;
+      continue;
+    }
+
+    const marker = opener[1] ?? "";
+    const fenceChar = marker[0];
+    const fenceLength = marker.length;
+    const info = opener[2] ?? "";
+    // CommonMark: a backtick fence's info string cannot itself contain a
+    // backtick. This also stops inline ```code``` looking like an opener.
+    if (fenceChar === "`" && info.includes("`")) {
+      cursor += 1;
+      continue;
+    }
+
+    let closeLine = -1;
+    for (let line = cursor + 1; line < lines.length; line += 1) {
+      const closer = FENCE_CLOSE.exec(lines[line] ?? "");
+      const candidate = closer?.[1] ?? "";
+      if (
+        candidate.length >= fenceLength &&
+        candidate[0] === fenceChar
+      ) {
+        closeLine = line;
+        break;
+      }
+    }
+
+    if (closeLine === -1) break; // An unclosed fence consumes the rest.
+
+    const sourceLines = lines.slice(cursor + 1, closeLine);
+    const source = sourceLines.join("\n");
+    const parsed = parseCodeBlock(source, defaultTitle);
+    const foldParts = parsed.parts.filter(
+      (part): part is Extract<CodeBlockPart, { type: "fold" }> =>
+        part.type === "fold",
+    );
+    const folds: ScannedCodeFold[] = foldParts.map((part, index) => ({
+      index,
+      openLine: cursor + 1 + part.openLine,
+      bodyStartLine: cursor + 1 + part.startLine,
+      closeLine: cursor + 1 + part.closeLine,
+      title: part.title,
+      text: part.text,
+      explicitOpen: part.explicitOpen,
+    }));
+
+    const languageWord = info.trim().split(/\s+/)[0] ?? "";
+    blocks.push({
+      openLine: cursor,
+      closeLine,
+      language: normaliseLanguage(languageWord),
+      source,
+      cleanedSource: parsed.cleanedSource,
+      parts: parsed.parts,
+      folds,
+    });
+    cursor = closeLine + 1;
+  }
+
+  return blocks;
+}
+
+/** A closed prose fold delimited by the same `<details>` tags used in code. */
+export interface ScannedProseFold {
+  /** Zero-based document line index of the `<details>` line. */
+  openLine: number;
+  /** Zero-based document line index of the `</details>` line. */
+  closeLine: number;
+  title: string;
+  /** `true` when the tag has an `open` attribute, else `null`. */
+  explicitOpen: boolean | null;
+  /** Markdown inside the details element, without summary or outer blank lines. */
+  body: string;
+}
+
+/**
+ * Find prose folds outside fenced code blocks. Fences are skipped because the
+ * same tags inside a fence belong to that code block and are handled by
+ * `parseCodeBlock`.
+ *
+ * Regions do not nest: a second opening tag inside an open region is
+ * ordinary body text.
+ */
+export function scanProseFolds(
+  documentText: string,
+  defaultTitle: string = DEFAULT_TITLES.fold,
+): ScannedProseFold[] {
+  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: ScannedProseFold[] = [];
+
+  // Mark fenced lines first. This includes fences inside an open prose fold,
+  // so a `</details>` example inside a code sample is inert.
+  const inFence = new Set<number>();
+  let cursor = 0;
+  while (cursor < lines.length) {
+    const opener = FENCE_OPEN.exec(lines[cursor] ?? "");
+    if (!opener) {
+      cursor += 1;
+      continue;
+    }
+    const marker = opener[1] ?? "";
+    const info = opener[2] ?? "";
+    if (marker[0] === "`" && info.includes("`")) {
+      cursor += 1;
+      continue;
+    }
+
+    let closeLine = -1;
+    for (let line = cursor + 1; line < lines.length; line += 1) {
+      const closer = FENCE_CLOSE.exec(lines[line] ?? "");
+      const candidate = closer?.[1] ?? "";
+      if (
+        candidate.length >= marker.length &&
+        candidate[0] === marker[0]
+      ) {
+        closeLine = line;
+        break;
+      }
+    }
+    if (closeLine === -1) {
+      for (let line = cursor; line < lines.length; line += 1) inFence.add(line);
+      break;
+    }
+    for (let line = cursor; line <= closeLine; line += 1) inFence.add(line);
+    cursor = closeLine + 1;
+  }
+
+  // YAML properties are not Markdown body. Do not turn comment-looking values
+  // in a frontmatter property into a fold.
+  let scanStart = 0;
+  if ((lines[0] ?? "").trim() === "---") {
+    for (let line = 1; line < lines.length; line += 1) {
+      if (/^(?:---|\.\.\.)[ \t]*$/.test(lines[line] ?? "")) {
+        scanStart = line + 1;
+        break;
+      }
+    }
+  }
+
+  let pending: {
+    openLine: number;
+    bodyStart: number;
+    title: string;
+    explicitOpen: boolean | null;
+  } | null = null;
+
+  for (let line = scanStart; line < lines.length; line += 1) {
+    if (inFence.has(line)) continue;
+    const text = lines[line] ?? "";
+
+    if (pending === null) {
+      const opening = parseDetailsOpening(text);
+      if (opening) {
+        let bodyStart = line + 1;
+        let title = opening.summary;
+        if (title === null && bodyStart < lines.length && !inFence.has(bodyStart)) {
+          const summary = parseSummaryLine(lines[bodyStart] ?? "");
+          if (summary !== null) {
+            title = summary;
+            bodyStart += 1;
+          }
+        }
+        pending = {
+          openLine: line,
+          bodyStart,
+          title: title || defaultTitle,
+          explicitOpen: opening.explicitOpen,
+        };
+      }
+      continue;
+    }
+
+    if (!DETAILS_CLOSE_RE.test(text)) continue;
+    let bodyStart = pending.bodyStart;
+    let bodyEnd = line;
+    while (bodyStart < bodyEnd && (lines[bodyStart] ?? "").trim() === "") {
+      bodyStart += 1;
+    }
+    while (bodyEnd > bodyStart && (lines[bodyEnd - 1] ?? "").trim() === "") {
+      bodyEnd -= 1;
+    }
+    blocks.push({
+      openLine: pending.openLine,
+      closeLine: line,
+      title: pending.title,
+      explicitOpen: pending.explicitOpen,
+      body: lines.slice(bodyStart, bodyEnd).join("\n"),
+    });
+    pending = null;
+  }
+
+  return blocks;
+}
+
+function summaryTitle(value: string, fallback: string): string {
+  // A summary is HTML text, so escape the three characters that could be read
+  // as markup. Whitespace and newlines are collapsed into a single line.
+  const clean = value
+    .replace(/\r?\n/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return clean || fallback;
+}
+
+/**
+ * Wrap selected Markdown in a plain `<details><summary>` element. No line gets
+ * a blockquote prefix and no code fence is added.
+ */
+export function buildFoldSnippet(
+  selected: string,
+  title: string,
+  options: { placeholder?: string; initialOpen?: boolean } = {},
+): string {
+  const cleanTitle = summaryTitle(title, DEFAULT_TITLES.fold);
+  const chosen =
+    selected.trim().length > 0 ? selected : options.placeholder ?? "";
+  const body = chosen
+    .replace(/\r\n?/g, "\n")
+    .replace(/^\n+|\n+$/g, "");
+  const lines = [
+    options.initialOpen === true ? "<details open>" : "<details>",
+    `<summary>${cleanTitle}</summary>`,
+  ];
+  if (body.length > 0) lines.push("", body);
+  lines.push("</details>");
+  return lines.join("\n");
+}
+
+export function countLines(source: string): number {
+  if (source.length === 0) return 0;
+  return source.split(/\r\n|\r|\n/).length;
+}
+
+export function hashText(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+export function makeStateKey(
+  sourcePath: string,
+  lineStart: number | null | undefined,
+  kind: string,
+  source: string,
+): string {
+  return `${sourcePath}|${lineStart ?? "embedded"}|${kind}|${hashText(source)}`;
+}
+
+/**
+ * Stable identity for a fold inside a code block. It deliberately excludes
+ * the code text: in Live Preview, typing while a fold is open must not change
+ * its identity and collapse the region mid-edit. Reading view and Live
+ * Preview both use the block's zero-based opening-fence line.
+ */
+export function makeCodeFoldKey(
+  sourcePath: string,
+  lineStart: number | null | undefined,
+  foldIndex: number,
+  embeddedSource?: string,
+): string {
+  const scope =
+    lineStart == null && embeddedSource !== undefined
+      ? `embedded-${hashText(embeddedSource)}`
+      : (lineStart ?? "embedded");
+  return `${sourcePath}|${scope}|fold-${foldIndex}`;
+}
+
+export function formatMeta(
+  kind: FoldKind,
+  lang: string | null,
+  source: string,
+  showLineCount: boolean,
+  language: "zh" | "en" = "en",
+): string {
+  const parts: string[] = [];
+  if (kind === "fold") {
+    parts.push("Markdown");
+  } else if (lang) {
+    parts.push(lang);
+  } else {
+    parts.push(language === "zh" ? "纯文本" : "text");
+  }
+
+  if (showLineCount) {
+    const lines = countLines(source);
+    parts.push(
+      language === "zh"
+        ? `${lines} 行`
+        : `${lines} ${lines === 1 ? "line" : "lines"}`,
+    );
+  }
+  return parts.join(" · ");
+}
