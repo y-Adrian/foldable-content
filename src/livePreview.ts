@@ -64,14 +64,30 @@ const foldWidthObservers = new WeakMap<HTMLElement, ResizeObserver>();
  * so an expanded fold stays exactly as wide as the block around it.
  */
 function syncFoldWidths(view: EditorView): void {
-  const sample = view.contentDOM.querySelector<HTMLElement>(
-    ".cm-line.HyperMD-codeblock",
+  // Skip the block-start and block-end lines: line-number plugins add their
+  // gutter inset to the content lines, not to those boundary lines. Sampling a
+  // boundary line would make an expanded fold's padding disagree with the
+  // code lines around it.
+  const contentLineSelector =
+    ".cm-line.HyperMD-codeblock:not(.HyperMD-codeblock-begin):not(.HyperMD-codeblock-end)";
+  const contentLines = Array.from(
+    view.contentDOM.querySelectorAll<HTMLElement>(contentLineSelector),
   );
-  const width = sample?.getBoundingClientRect().width ?? 0;
-  const sampleStyle = sample ? getComputedStyle(sample) : null;
   for (const fold of view.contentDOM.querySelectorAll<HTMLElement>(
     ".fd-lp-fold",
   )) {
+    const adjacent = [fold.previousElementSibling, fold.nextElementSibling].find(
+      (node): node is HTMLElement =>
+        node !== null &&
+        node.instanceOf(HTMLElement) &&
+        node.matches(contentLineSelector),
+    );
+    const sample =
+      adjacent ??
+      contentLines[0] ??
+      view.contentDOM.querySelector<HTMLElement>(".cm-line.HyperMD-codeblock");
+    const width = sample?.getBoundingClientRect().width ?? 0;
+    const sampleStyle = sample ? getComputedStyle(sample) : null;
     // A collapsed fold is inset by the padding of its containing code line.
     // Mirror that inset on the expanded block widget so its header text stays
     // in exactly the same place when the fold is toggled.

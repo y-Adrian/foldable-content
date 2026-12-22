@@ -79,8 +79,12 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 .fd-code-block {
   --fd-code-border: var(--background-modifier-border);
-  --fd-fold-frame: var(--background-modifier-border-hover, var(--background-modifier-border));
-  --fd-fold-tint: var(--background-secondary-alt, var(--background-secondary));
+  --fd-fold-frame: var(--interactive-accent);
+  --fd-fold-tint: color-mix(
+    in srgb,
+    var(--interactive-accent) 9%,
+    var(--background-secondary-alt, var(--background-secondary))
+  );
   background: var(--code-background, var(--background-secondary));
   border: 1px solid var(--fd-code-border);
   border-radius: var(--radius-m, 8px);
@@ -116,8 +120,12 @@ details.fd-prose > .fd-prose-content > :last-child {
 }
 
 .cm-editor {
-  --fd-fold-frame: var(--background-modifier-border-hover, var(--background-modifier-border));
-  --fd-fold-tint: var(--background-secondary-alt, var(--background-secondary));
+  --fd-fold-frame: var(--interactive-accent);
+  --fd-fold-tint: color-mix(
+    in srgb,
+    var(--interactive-accent) 9%,
+    var(--background-secondary-alt, var(--background-secondary))
+  );
 }
 
 .fd-code-block pre.fd-code-pre > code {
