@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_TITLES,
   buildFoldSnippet,
@@ -14,6 +14,8 @@ import {
   scanProseFolds,
 } from "../src/core";
 import { defaultTitle } from "../src/i18n";
+
+vi.mock("obsidian", () => ({ getLanguage: () => "en" }));
 
 describe("default titles", () => {
   it("uses the literal lowercase details label when no summary is given", () => {

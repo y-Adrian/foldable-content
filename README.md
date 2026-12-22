@@ -13,7 +13,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.7.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.8.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -23,7 +23,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.5.7.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.5.8.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -35,7 +35,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 The plugin is not yet listed in the community directory. Once listed, it can also be installed from **Settings → Community plugins → Browse**.
 
-Requires Obsidian **1.5.12 or later**. Version 0.5.7 was tested on macOS desktop with Obsidian 1.5.12, 1.14.4, and 1.15.1, including line numbers in Live Preview. This plugin is desktop-only.
+Requires Obsidian **1.5.12 or later**. Version 0.5.8 was tested on macOS desktop with Obsidian 1.5.12, 1.14.4, and 1.15.1, including line numbers in Live Preview. This plugin is desktop-only.
 
 ## Usage
 
@@ -163,6 +163,7 @@ Open **Settings → Foldable Content**:
 
 ## Changelog
 
+- **0.5.8** — Address source-review findings: use Obsidian DOM helpers, `getLanguage()`, declarative setting definitions, and safe Prism token rendering without `innerHTML`; declare the CodeMirror packages as runtime dependencies.
 - **0.5.7** — Address community directory review warnings: use an ASCII period in the manifest description, remove the `!important` overrides and `text-indent` usage, and provide this English README.
 - **0.5.6** — Renamed the plugin and repository to **Foldable Content** (plugin ID `foldable-content`); marked desktop-only with `isDesktopOnly: true`.
 - **0.5.5** — The Live Preview collapsed-fold copy button copies only the folded lines. Expanded fold headers match adjacent code line width, including themes that narrow code lines.

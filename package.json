@@ -1,6 +1,6 @@
 {
   "name": "obsidian-foldable-content",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "private": true,
   "description": "Foldable, expandable details blocks for Obsidian Markdown and code output.",
   "main": "main.js",
@@ -26,5 +26,9 @@
     "obsidian": "^1.16.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.13"
   }
 }

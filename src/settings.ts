@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import { t } from "./i18n";
 import type FoldableDetailsPlugin from "./main";
 
@@ -26,11 +26,85 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  override getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        type: "group",
+        heading: t("Foldable Content 设置", "Foldable Content settings"),
+        items: [
+          {
+            name: t("默认展开折叠内容", "Expand folds by default"),
+            desc: t(
+              "控制正文与代码块内没有 open 属性的 <details>，也决定“将选中内容包进折叠块”命令插入的折叠块是否带 open 属性。显式写在源码里的 <details open> 始终优先。",
+              "Controls prose and code-block folds without an open attribute, and whether the wrap-selection command inserts <details open>. An explicit open attribute in the note always wins.",
+            ),
+            control: { type: "toggle", key: "defaultOpen", defaultValue: false },
+          },
+          {
+            name: t(
+              "在本次会话中记住代码内折叠状态",
+              "Remember code-fold state for this session",
+            ),
+            desc: t(
+              "记住你在代码块内手动展开或折叠的选择，视图重绘时不会丢失；重启 Obsidian 后重置。",
+              "Keeps your manual open/closed choice for code-block regions when a view re-renders. Resets when Obsidian restarts.",
+            ),
+            control: { type: "toggle", key: "rememberState", defaultValue: true },
+          },
+          {
+            name: t("显示语言与行数", "Show language and line count"),
+            desc: t(
+              "在代码块内折叠栏的标题旁显示代码语言和隐藏的行数。",
+              "Shows the code language and hidden line count beside a code-fold title.",
+            ),
+            control: { type: "toggle", key: "showLineCount", defaultValue: true },
+          },
+          {
+            name: t("显示复制代码按钮", "Show code copy button"),
+            desc: t(
+              "阅读视图显示整块代码的复制按钮；Live Preview 折叠状态的折叠栏按钮只复制被折叠的行，展开后隐藏。",
+              "Shows a button for the complete code block in Reading view. In Live Preview, the collapsed fold header copies only its folded lines and hides when expanded.",
+            ),
+            control: { type: "toggle", key: "showCopyButton", defaultValue: true },
+          },
+          {
+            name: t("折叠语法提示", "Fold syntax reminder"),
+            render: (setting) => {
+              this.renderHint(setting.settingEl.createDiv({ cls: "fd-settings-hint" }));
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  override getControlValue(key: string): unknown {
+    if (key === "defaultOpen") return this.plugin.settings.defaultOpen;
+    if (key === "rememberState") return this.plugin.settings.rememberState;
+    if (key === "showLineCount") return this.plugin.settings.showLineCount;
+    if (key === "showCopyButton") return this.plugin.settings.showCopyButton;
+    return undefined;
+  }
+
+  override async setControlValue(key: string, value: unknown): Promise<void> {
+    if (typeof value !== "boolean") return;
+    if (key === "defaultOpen") this.plugin.settings.defaultOpen = value;
+    else if (key === "rememberState") this.plugin.settings.rememberState = value;
+    else if (key === "showLineCount") this.plugin.settings.showLineCount = value;
+    else if (key === "showCopyButton") this.plugin.settings.showCopyButton = value;
+    else return;
+    if (key === "rememberState" && !value) this.plugin.clearRememberedState();
+    await this.plugin.saveSettings();
+    this.plugin.refreshPreviews();
+  }
+
   override display(): void {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: t("Foldable Content 设置", "Foldable Content settings") });
+    new Setting(containerEl)
+      .setName(t("Foldable Content 设置", "Foldable Content settings"))
+      .setHeading();
 
     new Setting(containerEl)
       .setName(t("默认展开折叠内容", "Expand folds by default"))
@@ -99,7 +173,10 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
         }),
       );
 
-    const hint = containerEl.createDiv({ cls: "fd-settings-hint" });
+    this.renderHint(containerEl.createDiv({ cls: "fd-settings-hint" }));
+  }
+
+  private renderHint(hint: HTMLElement): void {
     hint.createEl("p", {
       text: t(
         "正文与代码块使用同一种折叠标签：单独一行写 <details>，下一行写 <summary>标题</summary>，正文之后单独一行写 </details>。正文折叠不需要 >，也不需要代码围栏；正文照常按 Markdown 渲染。",

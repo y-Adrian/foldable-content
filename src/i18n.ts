@@ -1,18 +1,17 @@
+import { getLanguage } from "obsidian";
 import { DEFAULT_TITLES } from "./core";
 
 export type UiLanguage = "zh" | "en";
 
-/**
- * `getLanguage()` only exists in newer Obsidian versions. The plugin supports
- * 1.5+, so read the same stored app language with safe fallbacks instead.
- */
 export function getUiLanguage(): UiLanguage {
   try {
-    const stored = window.localStorage.getItem("language");
-    if (stored) return stored.toLowerCase().startsWith("zh") ? "zh" : "en";
-    const momentLocale = (
-      window as typeof window & { moment?: { locale?: () => string } }
-    ).moment?.locale?.();
+    // getLanguage() is the documented API. Keep a fallback for older
+    // Obsidian versions that predate the export.
+    if (typeof getLanguage === "function") {
+      const language = getLanguage();
+      if (language) return language.toLowerCase().startsWith("zh") ? "zh" : "en";
+    }
+    const momentLocale = window.moment?.locale?.();
     if (momentLocale) {
       return momentLocale.toLowerCase().startsWith("zh") ? "zh" : "en";
     }

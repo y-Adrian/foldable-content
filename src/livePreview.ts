@@ -109,18 +109,17 @@ class LivePreviewProseWidget extends WidgetType {
   }
 
   override toDOM(): HTMLElement {
-    const details = document.createElement("details");
-    details.className = "fd-prose fd-lp-prose";
+    const details = createEl("details", { cls: "fd-prose fd-lp-prose" });
     details.open = this.initialOpen;
 
-    const summary = document.createElement("summary");
-    summary.className = "fd-prose-summary";
-    summary.textContent = this.block.title;
-    details.appendChild(summary);
+    details.createEl("summary", {
+      cls: "fd-prose-summary",
+      text: this.block.title,
+    });
 
-    const content = document.createElement("div");
-    content.className = "fd-prose-content markdown-rendered";
-    details.appendChild(content);
+    const content = details.createDiv({
+      cls: "fd-prose-content markdown-rendered",
+    });
 
     const component = new Component();
     renderedProseComponents.set(details, component);
@@ -219,13 +218,13 @@ class LivePreviewFoldWidget extends WidgetType {
   }
 
   override toDOM(view: EditorView): HTMLElement {
-    const wrap = document.createElement("div");
-    wrap.className = "fd-lp-fold";
-    if (this.open) wrap.classList.add("is-open");
+    const wrap = createEl("div", { cls: "fd-lp-fold" });
+    if (this.open) wrap.addClass("is-open");
     wrap.dataset.fdStateKey = this.stateKey;
 
-    const header = document.createElement("div");
-    header.className = "fd-code-fold-summary fd-lp-fold-header";
+    const header = wrap.createDiv({
+      cls: "fd-code-fold-summary fd-lp-fold-header",
+    });
     header.tabIndex = 0;
     header.setAttribute("role", "button");
     header.setAttribute("aria-expanded", String(this.open));
@@ -233,32 +232,25 @@ class LivePreviewFoldWidget extends WidgetType {
       "aria-label",
       this.open ? `Collapse ${this.fold.title}` : `Expand ${this.fold.title}`,
     );
-    wrap.appendChild(header);
-
-    const chevron = document.createElement("span");
-    chevron.className = "fd-code-fold-chevron";
+    const chevron = header.createSpan({ cls: "fd-code-fold-chevron" });
     chevron.setAttribute("aria-hidden", "true");
     setIcon(chevron, "chevron-right");
-    header.appendChild(chevron);
 
-    const title = document.createElement("span");
-    title.className = "fd-code-fold-title";
-    title.textContent = this.fold.title;
-    header.appendChild(title);
+    header.createSpan({ cls: "fd-code-fold-title", text: this.fold.title });
 
     if (this.showMeta) {
-      const meta = document.createElement("span");
-      meta.className = "fd-code-fold-meta";
-      meta.textContent = this.metaText;
-      header.appendChild(meta);
+      header.createSpan({ cls: "fd-code-fold-meta", text: this.metaText });
     }
 
     if (this.showCopy) {
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = "fd-lp-fold-copy clickable-icon";
-      copy.setAttribute("aria-label", dynamicText().copyFold);
-      copy.setAttribute("data-tooltip-position", "top");
+      const copy = header.createEl("button", {
+        cls: "fd-lp-fold-copy clickable-icon",
+        attr: {
+          type: "button",
+          "aria-label": dynamicText().copyFold,
+          "data-tooltip-position": "top",
+        },
+      });
       setIcon(copy, "copy");
       copy.addEventListener("click", (event) => {
         event.preventDefault();
@@ -268,7 +260,6 @@ class LivePreviewFoldWidget extends WidgetType {
       copy.addEventListener("keydown", (event) => {
         event.stopPropagation();
       });
-      header.appendChild(copy);
     }
 
     header.addEventListener("click", (event) => {

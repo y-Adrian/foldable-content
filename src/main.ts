@@ -28,6 +28,56 @@ import {
 const CODE_BLOCK_POSTPROCESSOR_ORDER = 100;
 const DETAILS_POSTPROCESSOR_ORDER = 200;
 
+type PrismTokenContent = string | PrismToken | PrismTokenContent[];
+
+interface PrismToken {
+  type: string;
+  content: PrismTokenContent;
+  alias?: string | string[];
+}
+
+interface PrismApi {
+  languages: Record<string, unknown>;
+  tokenize(text: string, grammar: unknown): PrismTokenContent[];
+}
+
+function isPrismApi(value: unknown): value is PrismApi {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.tokenize === "function" &&
+    typeof record.languages === "object" &&
+    record.languages !== null
+  );
+}
+
+function appendPrismTokens(parent: HTMLElement, content: PrismTokenContent): void {
+  if (typeof content === "string") {
+    parent.appendText(content);
+    return;
+  }
+  if (Array.isArray(content)) {
+    for (const part of content) appendPrismTokens(parent, part);
+    return;
+  }
+  const classes = ["token", content.type];
+  if (typeof content.alias === "string") classes.push(content.alias);
+  else if (Array.isArray(content.alias)) classes.push(...content.alias);
+  const span = parent.createSpan({ cls: classes });
+  appendPrismTokens(span, content.content);
+}
+
+function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
+  if (typeof value !== "object" || value === null) return {};
+  const record = value as Record<string, unknown>;
+  const loaded: Partial<FoldableDetailsSettings> = {};
+  if (typeof record.defaultOpen === "boolean") loaded.defaultOpen = record.defaultOpen;
+  if (typeof record.rememberState === "boolean") loaded.rememberState = record.rememberState;
+  if (typeof record.showLineCount === "boolean") loaded.showLineCount = record.showLineCount;
+  if (typeof record.showCopyButton === "boolean") loaded.showCopyButton = record.showCopyButton;
+  return loaded;
+}
+
 interface ReadingFoldState {
   ctx: MarkdownPostProcessorContext;
   el: HTMLElement;
@@ -101,7 +151,8 @@ export default class FoldableDetailsPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const stored: unknown = await this.loadData();
+    this.settings = { ...DEFAULT_SETTINGS, ...readStoredSettings(stored) };
   }
 
   async saveSettings(): Promise<void> {
@@ -163,8 +214,7 @@ export default class FoldableDetailsPlugin extends Plugin {
     if (text && !/<details\b/i.test(text)) return;
 
     const sizer =
-      (el.closest(".markdown-preview-sizer") as HTMLElement | null) ??
-      el.parentElement;
+      el.closest<HTMLElement>(".markdown-preview-sizer") ?? el.parentElement;
     if (!sizer) return;
 
     // Reading view adds sections lazily while scrolling. Keep looking at the
@@ -264,7 +314,7 @@ export default class FoldableDetailsPlugin extends Plugin {
     if (specs.length === 0) return;
 
     const children = Array.from(sizer.children).filter(
-      (child): child is HTMLElement => child instanceof HTMLElement,
+      (child): child is HTMLElement => child.instanceOf(HTMLElement),
     );
     const lineStarts = new Map<HTMLElement, number>();
     for (const child of children) {
@@ -284,27 +334,24 @@ export default class FoldableDetailsPlugin extends Plugin {
         (child) => lineStarts.get(child) === spec.openLine,
       );
       if (!wrapper) continue;
-      const existing = wrapper.querySelector(
+      const existing = wrapper.querySelector<HTMLDetailsElement>(
         ":scope > details.fd-prose",
-      ) as HTMLDetailsElement | null;
+      );
       let details = existing;
-      let content = existing?.querySelector(
+      let content = existing?.querySelector<HTMLElement>(
         ":scope > .fd-prose-content",
-      ) as HTMLElement | null;
+      ) ?? null;
       if (!details || !content) {
-        details = document.createElement("details");
-        details.className = "fd-prose fd-reading-prose";
+        details = createEl("details", { cls: "fd-prose fd-reading-prose" });
         details.dataset.fdProseBound = "true";
         details.dataset.fdExplicit =
           spec.explicitOpen === null ? "" : String(spec.explicitOpen);
         details.open = spec.explicitOpen ?? this.settings.defaultOpen;
-        const summary = document.createElement("summary");
-        summary.className = "fd-prose-summary";
-        summary.textContent = spec.title;
-        details.appendChild(summary);
-        content = document.createElement("div");
-        content.className = "fd-prose-content markdown-rendered";
-        details.appendChild(content);
+        details.createEl("summary", {
+          cls: "fd-prose-summary",
+          text: spec.title,
+        });
+        content = details.createDiv({ cls: "fd-prose-content markdown-rendered" });
 
         // Reuse Obsidian's rendered DOM (including code-block fold views) by
         // moving the sibling contents into the new details body.
@@ -355,8 +402,7 @@ export default class FoldableDetailsPlugin extends Plugin {
         // geometry. The source hash still gives the block a stable session key.
       }
 
-      const wrapper = document.createElement("div");
-      wrapper.addClass("fd-code-block");
+      const wrapper = pre.createDiv({ cls: "fd-code-block" });
       pre.replaceWith(wrapper);
       ctx.addChild(
         new CodeBlockView(
@@ -645,14 +691,16 @@ class CodeBlockView extends MarkdownRenderChild {
     const token = this.renderToken;
 
     try {
-      const prism = await loadPrism();
+      const loaded: unknown = await loadPrism();
       if (token !== this.renderToken) return;
-      const grammar = prism.languages?.[this.language];
+      if (!isPrismApi(loaded)) return;
+      const grammar = loaded.languages[this.language];
       if (!grammar) return;
 
       for (const { codeEl, text } of this.renderedCode) {
         if (!codeEl.isConnected) continue;
-        codeEl.innerHTML = prism.highlight(text, grammar, this.language);
+        codeEl.empty();
+        appendPrismTokens(codeEl, loaded.tokenize(text, grammar));
       }
     } catch {
       // Keep the already-rendered plain text if Prism cannot load this language.
