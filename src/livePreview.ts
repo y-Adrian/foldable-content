@@ -8,8 +8,10 @@ import {
 import {
   Decoration,
   EditorView,
+  ViewPlugin,
   WidgetType,
   type DecorationSet,
+  type ViewUpdate,
 } from "@codemirror/view";
 import {
   Component,
@@ -99,23 +101,6 @@ function syncFoldWidths(view: EditorView): void {
       fold.style.removeProperty("width");
     }
 
-    // An open fold needs one frame around the header *and* every body line.
-    // Body lines can be covered by line-number/theme layers, so draw that
-    // frame above them as one overlay, sized from CodeMirror's line blocks
-    // (which also works when a long body is partly virtualized).
-    const closeLine = Number(fold.dataset.fdCloseLine);
-    if (fold.classList.contains("is-open") && Number.isInteger(closeLine) && closeLine > 0) {
-      try {
-        const bottom =
-          view.lineBlockAt(view.state.doc.line(closeLine).from).bottom + view.documentTop;
-        const height = bottom - fold.getBoundingClientRect().top;
-        if (height > 0) {
-          fold.style.setProperty("--fd-fold-frame-span", `${height}px`);
-        }
-      } catch {
-        // The document may have changed between measuring and reading it.
-      }
-    }
   }
 }
 
@@ -215,8 +200,6 @@ class LivePreviewFoldWidget extends WidgetType {
       other.sourcePath === this.sourcePath &&
       other.block.openLine === this.block.openLine &&
       other.fold.index === this.fold.index &&
-      other.fold.closeLine === this.fold.closeLine &&
-      other.fold.bodyStartLine === this.fold.bodyStartLine &&
       other.open === this.open &&
       other.showMeta === this.showMeta &&
       other.showCopy === this.showCopy &&
@@ -263,7 +246,6 @@ class LivePreviewFoldWidget extends WidgetType {
     const wrap = createEl("div", { cls: "fd-lp-fold" });
     if (this.open) wrap.addClass("is-open");
     wrap.dataset.fdStateKey = this.stateKey;
-    wrap.dataset.fdCloseLine = String(this.fold.closeLine);
 
     const header = wrap.createDiv({
       cls: "fd-code-fold-summary fd-lp-fold-header",
@@ -373,6 +355,105 @@ class LivePreviewFoldWidget extends WidgetType {
 }
 
 /**
+ * While a long expanded fold is scrolled past its header, its original
+ * collapse button is virtualized away. Keep one compact control in the
+ * editor's top-right corner whenever an open fold's body is on screen and its
+ * header is not. The button is positioned outside CodeMirror's scrolling
+ * content, so it stays in reach at any scroll depth.
+ */
+class FloatingFoldCollapse {
+  private readonly button: HTMLButtonElement;
+  private key: string | null = null;
+  private frame = 0;
+  private readonly onScroll = () => this.schedule();
+
+  constructor(
+    private readonly view: EditorView,
+    private readonly controller: LivePreviewController,
+  ) {
+    const text = dynamicText().collapseFold;
+    this.button = this.view.dom.createEl("button", {
+      cls: "fd-lp-fold-collapse-floating",
+      attr: {
+        type: "button",
+        "aria-label": text,
+        "data-tooltip-position": "top",
+      },
+    });
+    setIcon(this.button, "chevron-up");
+    this.button.createSpan({ text });
+    this.button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.key) this.controller.toggle(this.view, this.key, false);
+    });
+    this.view.scrollDOM.addEventListener("scroll", this.onScroll, { passive: true });
+    this.schedule();
+  }
+
+  update(update: ViewUpdate): void {
+    if (
+      update.docChanged ||
+      update.selectionSet ||
+      update.viewportChanged ||
+      update.geometryChanged
+    ) {
+      this.schedule();
+    }
+  }
+
+  private schedule(): void {
+    if (this.frame || !this.view.dom.isConnected) return;
+    const win = this.view.dom.ownerDocument.defaultView;
+    if (!win) return;
+    this.frame = win.requestAnimationFrame(() => {
+      this.frame = 0;
+      this.refresh();
+    });
+  }
+
+  private refresh(): void {
+    const bounds = this.view.scrollDOM.getBoundingClientRect();
+    const headerKeys = new Set<string>();
+    const intersects = (element: HTMLElement): boolean => {
+      const rect = element.getBoundingClientRect();
+      return rect.bottom > bounds.top + 6 && rect.top < bounds.bottom - 6;
+    };
+
+    for (const header of this.view.contentDOM.querySelectorAll<HTMLElement>(
+      ".fd-lp-fold.is-open",
+    )) {
+      if (intersects(header) && header.dataset.fdStateKey) {
+        headerKeys.add(header.dataset.fdStateKey);
+      }
+    }
+
+    let key: string | null = null;
+    for (const line of this.view.contentDOM.querySelectorAll<HTMLElement>(
+      ".fd-lp-fold-body-line",
+    )) {
+      const lineKey = line.dataset.fdFoldKey;
+      if (lineKey && !headerKeys.has(lineKey) && intersects(line)) {
+        key = lineKey;
+        break;
+      }
+    }
+
+    this.key = key;
+    this.button.classList.toggle("is-visible", key !== null);
+    this.button.tabIndex = key !== null ? 0 : -1;
+  }
+
+  destroy(): void {
+    if (this.frame) {
+      this.view.dom.ownerDocument.defaultView?.cancelAnimationFrame(this.frame);
+    }
+    this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
+    this.button.remove();
+  }
+}
+
+/**
  * Registers one StateField per plugin instance. The field is what makes the
  * whole thing work in Live Preview: Markdown postprocessors only see rendered
  * HTML, while Obsidian renders fenced code blocks as CodeMirror source lines.
@@ -431,8 +512,16 @@ export class LivePreviewController {
     // Obsidian's built-in Live Preview renders raw HTML with its own block
     // decorations. Our replacement must be consulted first, otherwise the
     // built-in renderer wins and the Markdown inside <details> stays literal.
+    const controller = this;
     this.extension = [
       Prec.highest(this.stateField),
+      ViewPlugin.fromClass(
+        class extends FloatingFoldCollapse {
+          constructor(view: EditorView) {
+            super(view, controller);
+          }
+        },
+      ),
       EditorView.updateListener.of((update) => {
         const win = update.view.dom.ownerDocument.defaultView;
         if (!win) return;
@@ -607,7 +696,10 @@ export class LivePreviewController {
             }
             if (lineNumber === bodyLast) classes.push("fd-lp-fold-body-last");
             ranges.push(
-              Decoration.line({ class: classes.join(" ") }).range(line.from),
+              Decoration.line({
+                class: classes.join(" "),
+                attributes: { "data-fd-fold-key": key },
+              }).range(line.from),
             );
           }
           ranges.push(

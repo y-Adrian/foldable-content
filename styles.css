@@ -470,21 +470,22 @@ details.fd-prose > .fd-prose-content > :last-child {
   z-index: 1;
 }
 
-/* One overlay paints the entire frame above body lines and line-number
-   gutters. Its height is supplied by syncFoldWidths() from line-block
-   geometry, so it remains correct for long (virtualized) folds too. */
+/* Paint the header's three sides above theme and line-number layers. The
+   body's remaining sides come from per-line pseudos below, so the frame
+   stays continuous even when CodeMirror virtualizes lines deep in a long
+   fold. */
 .cm-editor .fd-lp-fold.is-open::after {
   border: 1px solid var(--fd-fold-frame);
-  border-radius: var(--radius-s, 5px);
+  border-bottom: 0;
+  border-radius: var(--radius-s, 5px) var(--radius-s, 5px) 0 0;
   box-sizing: border-box;
   content: "";
-  height: var(--fd-fold-frame-span, 100%);
   left: 0;
   pointer-events: none;
   position: absolute;
   top: 0;
   width: 100%;
-  z-index: 2;
+  z-index: 3;
 }
 
 .cm-editor .fd-lp-fold.is-open .fd-code-fold-summary {
@@ -493,4 +494,58 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 .cm-editor .cm-line.fd-lp-fold-body-line {
   background-color: var(--fd-fold-tint);
+  position: relative;
+}
+
+.cm-editor .cm-line.fd-lp-fold-body-line::after {
+  border-left: 1px solid var(--fd-fold-frame);
+  border-right: 1px solid var(--fd-fold-frame);
+  box-sizing: border-box;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+
+.cm-editor .cm-line.fd-lp-fold-body-last::after {
+  border-bottom: 1px solid var(--fd-fold-frame);
+  border-radius: 0 0 var(--radius-s, 5px) var(--radius-s, 5px);
+}
+
+/* A scroll-following control for long expanded folds. It lives outside
+   CodeMirror's scrolling content so the original header's virtualized-away
+   collapse button is not the only way back. */
+.cm-editor .fd-lp-fold-collapse-floating {
+  align-items: center;
+  background: var(--background-secondary);
+  border: 1px solid var(--fd-fold-frame);
+  border-radius: var(--radius-s, 5px);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  cursor: pointer;
+  display: none;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  gap: 3px;
+  padding: 3px 8px;
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  z-index: 20;
+}
+
+.cm-editor .fd-lp-fold-collapse-floating.is-visible {
+  display: inline-flex;
+}
+
+.cm-editor .fd-lp-fold-collapse-floating:hover,
+.cm-editor .fd-lp-fold-collapse-floating:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.fd-lp-fold-collapse-floating svg {
+  height: 15px;
+  width: 15px;
 }
