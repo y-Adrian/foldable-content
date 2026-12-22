@@ -294,7 +294,7 @@ class LivePreviewFoldWidget extends WidgetType {
 
     if (this.open) {
       const collapse = header.createEl("button", {
-        cls: "fd-lp-fold-collapse clickable-icon",
+        cls: "fd-fold-collapse clickable-icon",
         attr: {
           type: "button",
           "aria-label": dynamicText().collapseFold,
@@ -315,7 +315,7 @@ class LivePreviewFoldWidget extends WidgetType {
     header.addEventListener("click", (event) => {
       if (
         (event.target as Element | null)?.closest(
-          ".fd-lp-fold-copy, .fd-lp-fold-collapse",
+          ".fd-lp-fold-copy, .fd-fold-collapse",
         )
       ) {
         return;
@@ -378,7 +378,7 @@ class FloatingFoldCollapse {
   ) {
     const text = dynamicText().collapseFold;
     this.button = this.view.dom.createEl("button", {
-      cls: "fd-lp-fold-collapse-floating",
+      cls: "fd-fold-collapse-floating",
       attr: {
         type: "button",
         "aria-label": text,

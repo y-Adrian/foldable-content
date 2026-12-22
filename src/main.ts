@@ -17,7 +17,13 @@ import {
   scanProseFolds,
   type CodeBlockPart,
 } from "./core";
-import { defaultTitle, dynamicText, getUiLanguage, t } from "./i18n";
+import {
+  defaultTitle,
+  dynamicText,
+  foldActionLabel,
+  getUiLanguage,
+  t,
+} from "./i18n";
 import { LivePreviewController } from "./livePreview";
 import {
   DEFAULT_SETTINGS,
@@ -78,6 +84,38 @@ function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
   return loaded;
 }
 
+/**
+ * Reading-view folds are real `<details>` elements. Add the same explicit
+ * Collapse affordance Live Preview exposes, while leaving the native summary
+ * toggle untouched for pointer and keyboard users.
+ */
+function addReadingCollapseControl(
+  details: HTMLDetailsElement,
+  title: string,
+): void {
+  const summary = details.querySelector<HTMLElement>(":scope > summary");
+  if (!summary) return;
+
+  const collapse = createEl("button", {
+    cls: "fd-fold-collapse clickable-icon",
+    attr: {
+      type: "button",
+      "aria-label": foldActionLabel(true, title),
+      "data-tooltip-position": "top",
+    },
+  });
+  setIcon(collapse, "chevron-up");
+  collapse.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    details.open = false;
+  });
+  collapse.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+  });
+  summary.appendChild(collapse);
+}
+
 interface ReadingFoldState {
   ctx: MarkdownPostProcessorContext;
   el: HTMLElement;
@@ -97,6 +135,9 @@ export default class FoldableDetailsPlugin extends Plugin {
   private readonly readingFoldStates = new Map<HTMLElement, ReadingFoldState>();
   private readingViewRefreshTimer: number | null = null;
   private readonly readingViewRefreshAttempts = new WeakMap<MarkdownView, number>();
+  private readingFoldOverlay: HTMLButtonElement | null = null;
+  private readingFoldOverlayDetails: HTMLDetailsElement | null = null;
+  private readingFoldOverlayFrame: number | null = null;
 
   override async onload(): Promise<void> {
     await this.loadSettings();
@@ -111,18 +152,21 @@ export default class FoldableDetailsPlugin extends Plugin {
       (el, ctx) => this.scheduleReadingFolds(el, ctx),
       DETAILS_POSTPROCESSOR_ORDER,
     );
+    this.initializeReadingFoldOverlay();
     this.livePreview = new LivePreviewController(this);
     this.registerEditorExtension(this.livePreview.extension);
     this.registerEvent(
       this.app.workspace.on("layout-change", () => {
         this.scheduleStateSync();
         this.scheduleReadingViewRefresh();
+        this.scheduleReadingFoldOverlayRefresh();
       }),
     );
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", () => {
         this.scheduleStateSync();
         this.scheduleReadingViewRefresh();
+        this.scheduleReadingFoldOverlayRefresh();
       }),
     );
 
@@ -132,6 +176,7 @@ export default class FoldableDetailsPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.rerenderReadingViews();
       this.scheduleReadingViewRefresh();
+      this.scheduleReadingFoldOverlayRefresh();
     });
 
     this.addSettingTab(new FoldableDetailsSettingTab(this.app, this));
@@ -182,6 +227,13 @@ export default class FoldableDetailsPlugin extends Plugin {
       window.clearTimeout(this.readingViewRefreshTimer);
     }
     this.readingViewRefreshTimer = null;
+    if (this.readingFoldOverlayFrame !== null) {
+      window.cancelAnimationFrame(this.readingFoldOverlayFrame);
+    }
+    this.readingFoldOverlayFrame = null;
+    this.readingFoldOverlay?.remove();
+    this.readingFoldOverlay = null;
+    this.readingFoldOverlayDetails = null;
     for (const state of this.readingFoldStates.values()) {
       state.observer.disconnect();
       if (state.timer !== null) window.clearTimeout(state.timer);
@@ -351,6 +403,7 @@ export default class FoldableDetailsPlugin extends Plugin {
           cls: "fd-prose-summary",
           text: spec.title,
         });
+        addReadingCollapseControl(details, spec.title);
         content = details.createDiv({ cls: "fd-prose-content markdown-rendered" });
 
         // Reuse Obsidian's rendered DOM (including code-block fold views) by
@@ -377,6 +430,7 @@ export default class FoldableDetailsPlugin extends Plugin {
       }
       if (next && lineStarts.get(next) === spec.closeLine) next.remove();
     }
+    this.scheduleReadingFoldOverlayRefresh();
   }
 
   private processCodeBlocks(
@@ -437,6 +491,97 @@ export default class FoldableDetailsPlugin extends Plugin {
 
   clearRememberedState(): void {
     this.openStates.clear();
+  }
+
+  private initializeReadingFoldOverlay(): void {
+    if (this.readingFoldOverlay) return;
+
+    const button = document.body.createEl("button", {
+      cls: "fd-reading-fold-collapse-floating",
+      attr: { type: "button" },
+    });
+    setIcon(button, "chevron-up");
+    button.createSpan({ text: dynamicText().collapseFold });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const details = this.readingFoldOverlayDetails;
+      if (details) details.open = false;
+      this.scheduleReadingFoldOverlayRefresh();
+    });
+    this.readingFoldOverlay = button;
+
+    const refresh = (): void => this.scheduleReadingFoldOverlayRefresh();
+    this.registerDomEvent(document, "scroll", refresh, {
+      capture: true,
+      passive: true,
+    });
+    this.registerDomEvent(window, "resize", refresh, { passive: true });
+    // `toggle` does not bubble, but a capture listener still sees every
+    // Reading-view <details> change made by its native summary.
+    this.registerDomEvent(document, "toggle", refresh, true);
+  }
+
+  private scheduleReadingFoldOverlayRefresh(): void {
+    if (this.readingFoldOverlayFrame !== null) return;
+    this.readingFoldOverlayFrame = window.requestAnimationFrame(() => {
+      this.readingFoldOverlayFrame = null;
+      this.refreshReadingFoldOverlay();
+    });
+  }
+
+  /**
+   * If a long Reading-view fold's header has scrolled out while its body is
+   * still in view, keep one quick Collapse control at the top of that view.
+   * The native summary remains the comparison path whenever it is visible.
+   */
+  private refreshReadingFoldOverlay(): void {
+    const button = this.readingFoldOverlay;
+    if (!button) return;
+
+    let target: HTMLDetailsElement | null = null;
+    let targetRect: DOMRect | null = null;
+    let viewTop = 0;
+    for (const view of Array.from(
+      document.querySelectorAll<HTMLElement>(".markdown-preview-view"),
+    )) {
+      const viewRect = view.getBoundingClientRect();
+      if (viewRect.width <= 0 || viewRect.height <= 0) continue;
+      for (const details of Array.from(
+        view.querySelectorAll<HTMLDetailsElement>(
+          "details.fd-code-fold[open], details.fd-reading-prose[open]",
+        ),
+      )) {
+        const summary = details.querySelector<HTMLElement>(":scope > summary");
+        if (!summary) continue;
+        const summaryRect = summary.getBoundingClientRect();
+        const detailsRect = details.getBoundingClientRect();
+        if (
+          summaryRect.bottom <= viewRect.top + 6 &&
+          detailsRect.top < viewRect.bottom - 6 &&
+          detailsRect.bottom > viewRect.top + 6
+        ) {
+          target = details;
+          targetRect = detailsRect;
+          viewTop = viewRect.top;
+          break;
+        }
+      }
+      if (target) break;
+    }
+
+    this.readingFoldOverlayDetails = target;
+    if (target && targetRect) {
+      button.style.top = `${Math.max(0, viewTop + 6)}px`;
+      button.style.right = `${Math.max(0, window.innerWidth - targetRect.right)}px`;
+      button.querySelector("span")?.setText(dynamicText().collapseFold);
+      button.setAttribute("aria-label", dynamicText().collapseFold);
+      button.addClass("is-visible");
+      button.tabIndex = 0;
+    } else {
+      button.removeClass("is-visible");
+      button.tabIndex = -1;
+    }
   }
 
   private rerenderReadingViews(): void {
@@ -581,6 +726,7 @@ class CodeBlockView extends MarkdownRenderChild {
       chevronEl.setAttribute("aria-hidden", "true");
       summaryEl.createSpan({ cls: "fd-code-fold-title", text: part.title });
       const metaEl = summaryEl.createSpan({ cls: "fd-code-fold-meta" });
+      addReadingCollapseControl(detailsEl, part.title);
       const bodyEl = detailsEl.createDiv({ cls: "fd-code-fold-body" });
       // An empty fold has zero lines; other folds end with a newline just like
       // the surrounding visible code pieces.

@@ -374,7 +374,7 @@ details.fd-prose > .fd-prose-content > :last-child {
   opacity: 1;
 }
 
-.fd-lp-fold-collapse {
+.fd-fold-collapse {
   align-items: center;
   background: transparent;
   border: 0;
@@ -391,13 +391,13 @@ details.fd-prose > .fd-prose-content > :last-child {
   width: 24px;
 }
 
-.fd-lp-fold-collapse svg {
+.fd-fold-collapse svg {
   height: 15px;
   width: 15px;
 }
 
-.fd-lp-fold-collapse:hover,
-.fd-lp-fold-collapse:focus-visible {
+.fd-fold-collapse:hover,
+.fd-fold-collapse:focus-visible {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
   opacity: 1;
@@ -405,10 +405,25 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 /* Offer a comfortable collapse target when the reader points at an expanded
    fold's header or any line in its body (the border is part of that hit area). */
-.cm-editor .fd-lp-fold.is-open:hover .fd-lp-fold-collapse,
-.cm-editor .fd-lp-fold.is-open:focus-within .fd-lp-fold-collapse,
-.cm-editor .cm-content:has(.fd-lp-fold-body-line:hover) .fd-lp-fold.is-open .fd-lp-fold-collapse {
+.cm-editor .fd-lp-fold.is-open:hover .fd-fold-collapse,
+.cm-editor .fd-lp-fold.is-open:focus-within .fd-fold-collapse,
+.cm-editor .cm-content:has(.fd-lp-fold-body-line:hover) .fd-lp-fold.is-open .fd-fold-collapse {
   display: inline-flex;
+}
+
+/* Reading view uses the same explicit collapse affordance for its expanded
+   prose and code folds. It appears while the pointer is over any part of the
+   open fold, or while a keyboard user is focused inside it. */
+details.fd-reading-prose[open]:hover > summary .fd-fold-collapse,
+details.fd-reading-prose[open]:focus-within > summary .fd-fold-collapse,
+.fd-code-block > .fd-code-fold[open]:hover > .fd-code-fold-summary .fd-fold-collapse,
+.fd-code-block > .fd-code-fold[open]:focus-within > .fd-code-fold-summary .fd-fold-collapse {
+  display: inline-flex;
+}
+
+details.fd-reading-prose > summary .fd-fold-collapse,
+.fd-code-block > .fd-code-fold > .fd-code-fold-summary .fd-fold-collapse {
+  margin-left: auto;
 }
 
 .fd-lp-fold-header:focus-visible {
@@ -516,7 +531,7 @@ details.fd-prose > .fd-prose-content > :last-child {
 /* A scroll-following control for long expanded folds. It lives outside
    CodeMirror's scrolling content so the original header's virtualized-away
    collapse button is not the only way back. */
-.cm-editor .fd-lp-fold-collapse-floating {
+.cm-editor .fd-fold-collapse-floating {
   align-items: center;
   background: var(--background-secondary);
   border: 1px solid var(--fd-fold-frame);
@@ -533,17 +548,52 @@ details.fd-prose > .fd-prose-content > :last-child {
   z-index: 20;
 }
 
-.cm-editor .fd-lp-fold-collapse-floating.is-visible {
+.cm-editor .fd-fold-collapse-floating.is-visible {
   display: inline-flex;
 }
 
-.cm-editor .fd-lp-fold-collapse-floating:hover,
-.cm-editor .fd-lp-fold-collapse-floating:focus-visible {
+.cm-editor .fd-fold-collapse-floating:hover,
+.cm-editor .fd-fold-collapse-floating:focus-visible {
   background: var(--background-modifier-hover);
   color: var(--text-accent);
 }
 
-.fd-lp-fold-collapse-floating svg {
+.fd-fold-collapse-floating svg {
+  height: 15px;
+  width: 15px;
+}
+
+/* Reading view's long-fold control is fixed to the viewport so it remains
+   reachable when virtualization is not involved but the header has simply
+   scrolled out of sight. */
+.fd-reading-fold-collapse-floating {
+  align-items: center;
+  background: var(--background-secondary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-s, 5px);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  cursor: pointer;
+  display: none;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  gap: 3px;
+  padding: 3px 8px;
+  position: fixed;
+  z-index: 30;
+}
+
+.fd-reading-fold-collapse-floating.is-visible {
+  display: inline-flex;
+}
+
+.fd-reading-fold-collapse-floating:hover,
+.fd-reading-fold-collapse-floating:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.fd-reading-fold-collapse-floating svg {
   height: 15px;
   width: 15px;
 }

@@ -43,11 +43,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.17 调整：** 没有 `<summary>` 时，中文界面默认显示 **详情**，英文界面默认显示 **details**；显式写出的标题保持不变。
 
+> **v0.5.18 改进：** 阅读视图的展开折叠区域现在也会在鼠标悬浮或键盘聚焦时显示右上角的向上箭头折叠按钮；超过一屏的长折叠会显示固定在可见区域顶部的浮动 **折叠** 按钮。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.17.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.18.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -57,7 +59,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.17.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.18.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -69,7 +71,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.17 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.18 已在 macOS 桌面版 **1.15.1** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -130,13 +132,17 @@ $ echo $?
 
 代码块内的折叠区域展开后，会用强调色边框和浅色背景框出，方便和标签之外的代码区分。点击展开或折叠时标题文字与箭头位置保持不变，仅箭头旋转；对会额外增加代码行左侧内边距的行号插件（如 Code Block Numbers）也做了兼容。
 
-在 Live Preview 中，把鼠标悬浮在展开的折叠区域（或其中的任意一行）上，标题栏右侧会出现一个 **向上的箭头按钮**；点击它即可折叠内容。点击标题栏本身也仍然可以切换展开/折叠。
+在 **阅读视图和 Live Preview** 中，把鼠标悬浮在展开的折叠区域（或其中的任意一行）上，标题栏右侧会出现一个 **向上的箭头按钮**；点击它即可折叠内容。点击标题栏本身也仍然可以切换展开/折叠；用键盘把焦点移入展开的折叠区域时也会显示该按钮。
 
 ![鼠标悬浮在展开区域上时，标题栏右侧显示折叠按钮](docs/hover-collapse.png)
 
-对于超过一屏的长折叠，当标题栏已经滚出视野、而展开的正文仍在屏幕内时，页面显示内容的顶部会固定显示一个 **Collapse** 按钮，并紧贴折叠区域的右边框。边框会在每一行正文上连续绘制，滚动到长折叠的任意位置都不会中断。标题栏重新进入视野后，浮动按钮会自动隐藏。
+![阅读视图中悬浮在展开区域上时，标题栏右侧也会显示折叠按钮](docs/reading-hover-collapse.png)
+
+对于超过一屏的长折叠，当标题栏已经滚出视野、而展开的正文仍在屏幕内时，阅读视图和 Live Preview 都会在页面显示内容的顶部固定显示一个 **折叠** 按钮（英文界面为 **Collapse**），并紧贴折叠区域的右边框。Live Preview 的边框会在每一行正文上连续绘制，滚动到长折叠的任意位置都不会中断；阅读视图使用 `<details>` 自带的边框。标题栏重新进入视野后，浮动按钮会自动隐藏。
 
 ![长折叠滚动到较深处时，Collapse 按钮固定在可见内容顶部并紧贴右边框](docs/long-fold-collapse.png)
+
+![阅读视图中长折叠滚动到较深处时，浮动折叠按钮固定在可见内容顶部](docs/reading-long-fold-collapse.png)
 
 | 写法 | 作用 |
 | --- | --- |
