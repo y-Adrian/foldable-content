@@ -187,8 +187,11 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     prose.createEl("code", {
       text:
         "<details>\n" +
-        "<summary>查看完整输出</summary>\n\n" +
-        "这里写 Markdown，可以放列表、图片或代码块。\n" +
+        `<summary>${t("查看完整输出", "View full output")}</summary>\n\n` +
+        `${t(
+          "这里写 Markdown，可以放列表、图片或代码块。",
+          "Write Markdown here. Lists, images, and code blocks are welcome.",
+        )}\n` +
         "</details>",
     });
 
@@ -202,12 +205,12 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     block.createEl("code", {
       text:
         "```bash\n" +
-        'echo "visible before"\n' +
+        `echo "${t("折叠前可见", "visible before")}"\n` +
         "<details>\n" +
-        "<summary>完整日志</summary>\n" +
+        `<summary>${t("完整日志", "Full log")}</summary>\n` +
         "journalctl -u demo-api --no-pager\n" +
         "</details>\n" +
-        'echo "visible after"\n' +
+        `echo "${t("折叠后可见", "visible after")}"\n` +
         "```",
     });
     hint.createEl("p", {

@@ -1,7 +1,7 @@
 {
   "id": "foldable-content",
   "name": "Foldable Content",
-  "version": "0.5.15",
+  "version": "0.5.16",
   "minAppVersion": "1.8.7",
   "description": "Fold long prose and code excerpts into expandable details sections without turning a whole code block into a fold.",
   "author": "Adrian Tobar",

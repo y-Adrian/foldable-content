@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getLanguage } from "obsidian";
 import {
   DEFAULT_TITLES,
   buildFoldSnippet,
@@ -13,9 +14,15 @@ import {
   scanFencedCodeBlocks,
   scanProseFolds,
 } from "../src/core";
-import { defaultTitle } from "../src/i18n";
+import {
+  defaultTitle,
+  dynamicText,
+  foldActionLabel,
+  getUiLanguage,
+  t,
+} from "../src/i18n";
 
-vi.mock("obsidian", () => ({ getLanguage: () => "en" }));
+vi.mock("obsidian", () => ({ getLanguage: vi.fn(() => "en") }));
 
 describe("default titles", () => {
   it("uses the literal lowercase details label when no summary is given", () => {
@@ -695,5 +702,55 @@ describe("scanFencedCodeBlocks", () => {
     expect(makeCodeFoldKey("note.md", null, 1, "first")).not.toBe(
       makeCodeFoldKey("note.md", null, 1, "second"),
     );
+  });
+});
+
+describe("UI language selection", () => {
+  const mockedGetLanguage = vi.mocked(getLanguage);
+
+  afterEach(() => {
+    mockedGetLanguage.mockReturnValue("en");
+  });
+
+  it("selects Chinese for Chinese locales and English for other locales", () => {
+    for (const locale of ["zh", "zh-CN", "zh-TW", "zh-Hant"]) {
+      mockedGetLanguage.mockReturnValue(locale);
+      expect(getUiLanguage()).toBe("zh");
+      expect(t("中文", "English")).toBe("中文");
+    }
+
+    for (const locale of ["en", "en-GB", "fr", ""]) {
+      mockedGetLanguage.mockReturnValue(locale);
+      expect(getUiLanguage()).toBe("en");
+      expect(t("中文", "English")).toBe("English");
+    }
+  });
+
+  it("switches every dynamic label between Chinese and English", () => {
+    mockedGetLanguage.mockReturnValue("zh-CN");
+    expect(dynamicText()).toEqual({
+      copyCode: "复制代码",
+      copyFold: "复制折叠内容",
+      collapseFold: "折叠",
+      expandFold: "展开",
+      copied: "已复制",
+      copyFailed: "复制失败，请手动选择文本",
+      placeholder: "在这里写入要折叠的内容",
+    });
+    expect(foldActionLabel(true, "完整输出")).toBe("折叠：完整输出");
+    expect(foldActionLabel(false, "完整输出")).toBe("展开：完整输出");
+
+    mockedGetLanguage.mockReturnValue("en");
+    expect(dynamicText()).toEqual({
+      copyCode: "Copy code",
+      copyFold: "Copy folded content",
+      collapseFold: "Collapse",
+      expandFold: "Expand",
+      copied: "Copied",
+      copyFailed: "Could not copy — select the text manually",
+      placeholder: "Write the content to fold here",
+    });
+    expect(foldActionLabel(true, "Full output")).toBe("Collapse Full output");
+    expect(foldActionLabel(false, "Full output")).toBe("Expand Full output");
   });
 });

@@ -39,11 +39,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.15 调整：** 长折叠的浮动折叠按钮改为固定在页面显示内容的顶部、紧贴折叠区域的右边框，不再停留在编辑器最外侧。
 
+> **v0.5.16 改进：** 插件界面文本会跟随 Obsidian 的界面语言在中文和英文之间切换，包括设置项、语法示例、按钮提示、复制反馈以及折叠和复制操作的无障碍标签。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.15.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.16.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -53,7 +55,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.15.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.16.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -65,7 +67,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.15 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.16 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -207,7 +209,7 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 33 项单元测试
+npm test             # 35 项单元测试
 npm run check        # TypeScript 类型检查
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）
@@ -231,6 +233,12 @@ scripts/package.mjs  无第三方依赖的 zip 打包脚本
 docs/                README 截图
 RELEASING.md         发布到 GitHub 与 Obsidian 社区目录的清单
 ```
+
+### 本地化约定
+
+所有用户可见的插件文本都通过 `src/i18n.ts` 获取：静态文本使用 `t("中文", "English")`，
+随语言变化的动态标签使用 `dynamicText()`。不要在设置页、通知、按钮标签或无障碍文本中
+硬编码单一语言。新增或修改界面文本时，请同时在 `tests/core.test.ts` 中覆盖中英文两种情况。
 
 ## 许可
 

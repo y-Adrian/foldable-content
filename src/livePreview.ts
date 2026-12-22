@@ -31,7 +31,12 @@ import {
   type ScannedCodeFold,
   type ScannedProseFold,
 } from "./core";
-import { defaultTitle, dynamicText, getUiLanguage } from "./i18n";
+import {
+  defaultTitle,
+  dynamicText,
+  foldActionLabel,
+  getUiLanguage,
+} from "./i18n";
 import type { FoldableDetailsSettings } from "./settings";
 
 /** The part of the plugin the Live Preview extension needs. */
@@ -255,7 +260,7 @@ class LivePreviewFoldWidget extends WidgetType {
     header.setAttribute("aria-expanded", String(this.open));
     header.setAttribute(
       "aria-label",
-      this.open ? `Collapse ${this.fold.title}` : `Expand ${this.fold.title}`,
+      foldActionLabel(this.open, this.fold.title),
     );
     const chevron = header.createSpan({ cls: "fd-code-fold-chevron" });
     chevron.setAttribute("aria-hidden", "true");
