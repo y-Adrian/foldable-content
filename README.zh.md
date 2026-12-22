@@ -45,11 +45,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.18 改进：** 阅读视图的展开折叠区域现在也会在鼠标悬浮或键盘聚焦时显示右上角的向上箭头折叠按钮；超过一屏的长折叠会显示固定在可见区域顶部的浮动 **折叠** 按钮。
 
+> **v0.5.19 改进：** Live Preview 中代码块折叠的标题栏新增铅笔 **编辑折叠源码** 按钮（折叠或展开状态都可以使用）。点击后会显示原始标签并选中 `<summary>` 标题，可直接修改标题或 `<details>` 属性；把光标移出折叠区域后按修改结果重新渲染。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.18.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.19.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -59,7 +61,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.18.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.19.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -71,7 +73,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.18 已在 macOS 桌面版 **1.15.1** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.19 已在 macOS 桌面版 **1.15.1** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -133,6 +135,10 @@ $ echo $?
 代码块内的折叠区域展开后，会用强调色边框和浅色背景框出，方便和标签之外的代码区分。点击展开或折叠时标题文字与箭头位置保持不变，仅箭头旋转；对会额外增加代码行左侧内边距的行号插件（如 Code Block Numbers）也做了兼容。
 
 在 **阅读视图和 Live Preview** 中，把鼠标悬浮在展开的折叠区域（或其中的任意一行）上，标题栏右侧会出现一个 **向上的箭头按钮**；点击它即可折叠内容。点击标题栏本身也仍然可以切换展开/折叠；用键盘把焦点移入展开的折叠区域时也会显示该按钮。
+
+在 Live Preview 中，代码块折叠的标题栏右侧还有一个铅笔按钮 **编辑折叠源码**，折叠或展开状态都可以使用。点击后会临时显示这个折叠块的 `<details>` / `<summary>` 原始源码，并选中 `<summary>` 中的标题文字：直接输入即可替换标题，也可以点击标签修改 `<details>` 的属性。把光标移出折叠区域后，会按修改后的内容重新渲染。
+
+![代码块折叠标题栏中的“编辑折叠源码”铅笔按钮](docs/edit-fold-source.png)
 
 ![鼠标悬浮在展开区域上时，标题栏右侧显示折叠按钮](docs/hover-collapse.png)
 

@@ -27,6 +27,7 @@ import {
   makeCodeFoldKey,
   scanFencedCodeBlocks,
   scanProseFolds,
+  summaryTitleRange,
   type ScannedCodeBlock,
   type ScannedCodeFold,
   type ScannedProseFold,
@@ -107,6 +108,22 @@ function syncFoldWidths(view: EditorView): void {
     }
 
   }
+}
+
+/**
+ * The range to select when editing a code fold's raw source. Select the text
+ * inside <summary> so typing immediately replaces the title; with no explicit
+ * summary, place a cursor at the end of the opening line.
+ */
+function codeFoldEditRange(
+  state: EditorState,
+  fold: ScannedCodeFold,
+): { from: number; to: number } {
+  const hasSummaryLine = fold.bodyStartLine > fold.openLine + 1;
+  const summaryLine = state.doc.line(
+    hasSummaryLine ? fold.bodyStartLine : fold.openLine + 1,
+  );
+  return summaryTitleRange(summaryLine.text, summaryLine.from);
 }
 
 /**
@@ -222,6 +239,15 @@ class LivePreviewFoldWidget extends WidgetType {
     this.controller.toggle(view, this.stateKey, !this.open);
   }
 
+  private edit(view: EditorView): void {
+    const range = codeFoldEditRange(view.state, this.fold);
+    view.dispatch({
+      selection: { anchor: range.from, head: range.to },
+      scrollIntoView: true,
+    });
+    view.focus();
+  }
+
   private copy(button: HTMLButtonElement): void {
     void this.copyText(button);
   }
@@ -292,6 +318,24 @@ class LivePreviewFoldWidget extends WidgetType {
       });
     }
 
+    const edit = header.createEl("button", {
+      cls: "fd-lp-fold-edit clickable-icon",
+      attr: {
+        type: "button",
+        "aria-label": dynamicText().editFold,
+        "data-tooltip-position": "top",
+      },
+    });
+    setIcon(edit, "pencil");
+    edit.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.edit(view);
+    });
+    edit.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+    });
+
     if (this.open) {
       const collapse = header.createEl("button", {
         cls: "fd-fold-collapse clickable-icon",
@@ -315,7 +359,7 @@ class LivePreviewFoldWidget extends WidgetType {
     header.addEventListener("click", (event) => {
       if (
         (event.target as Element | null)?.closest(
-          ".fd-lp-fold-copy, .fd-fold-collapse",
+          ".fd-lp-fold-copy, .fd-lp-fold-edit, .fd-fold-collapse",
         )
       ) {
         return;
@@ -660,6 +704,15 @@ export class LivePreviewController {
 
       for (const fold of block.folds) {
         const key = makeCodeFoldKey(sourcePath, block.openLine, fold.index);
+        const touched = state.selection.ranges.some((range) => {
+          const fromLine = state.doc.lineAt(range.from).number - 1;
+          const toLine = state.doc.lineAt(range.to).number - 1;
+          return fromLine <= fold.closeLine && toLine >= fold.openLine;
+        });
+        // Match prose folds: while the selection is inside this fold, show
+        // its raw source so the tags and summary can be edited in place.
+        if (touched) continue;
+
         const remembered = this.host.getRememberedState(key);
         const open =
           remembered ??

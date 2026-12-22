@@ -13,6 +13,7 @@ import {
   parseDetailsOpening,
   scanFencedCodeBlocks,
   scanProseFolds,
+  summaryTitleRange,
 } from "../src/core";
 import {
   defaultTitle,
@@ -85,6 +86,27 @@ describe("parseDetailsOpening", () => {
     expect(parseDetailsOpening("</details>")).toBeNull();
     expect(parseDetailsOpening("<detail>")).toBeNull();
     expect(parseDetailsOpening("")).toBeNull();
+  });
+});
+
+describe("summaryTitleRange", () => {
+  it("selects only the text inside a summary tag", () => {
+    const line = "<summary>Full build output</summary>";
+    const range = summaryTitleRange(line, 100);
+    expect(range.from - 100).toBe(line.indexOf("Full"));
+    expect(line.slice(range.from - 100, range.to - 100)).toBe("Full build output");
+  });
+
+  it("handles attributes and tag casing", () => {
+    const line = '<SUMMARY class="wide">Build log</SUMMARY>';
+    const range = summaryTitleRange(line, 0);
+    expect(line.slice(range.from, range.to)).toBe("Build log");
+  });
+
+  it("falls back to the end of the line when there is no explicit summary", () => {
+    const line = "<details open>";
+    const end = 20 + line.length;
+    expect(summaryTitleRange(line, 20)).toEqual({ from: end, to: end });
   });
 });
 
@@ -743,6 +765,7 @@ describe("UI language selection", () => {
       copyFold: "复制折叠内容",
       collapseFold: "折叠",
       expandFold: "展开",
+      editFold: "编辑折叠源码",
       copied: "已复制",
       copyFailed: "复制失败，请手动选择文本",
       placeholder: "在这里写入要折叠的内容",
@@ -756,6 +779,7 @@ describe("UI language selection", () => {
       copyFold: "Copy folded content",
       collapseFold: "Collapse",
       expandFold: "Expand",
+      editFold: "Edit fold source",
       copied: "Copied",
       copyFailed: "Could not copy — select the text manually",
       placeholder: "Write the content to fold here",

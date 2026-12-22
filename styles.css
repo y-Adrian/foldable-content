@@ -340,7 +340,8 @@ details.fd-prose > .fd-prose-content > :last-child {
   font-family: var(--font-interface);
 }
 
-.fd-lp-fold-copy {
+.fd-lp-fold-copy,
+.fd-lp-fold-edit {
   align-items: center;
   background: transparent;
   border: 0;
@@ -357,13 +358,16 @@ details.fd-prose > .fd-prose-content > :last-child {
   width: 24px;
 }
 
-.fd-lp-fold-copy svg {
+.fd-lp-fold-copy svg,
+.fd-lp-fold-edit svg {
   height: 15px;
   width: 15px;
 }
 
 .fd-lp-fold-copy:hover,
-.fd-lp-fold-copy:focus-visible {
+.fd-lp-fold-copy:focus-visible,
+.fd-lp-fold-edit:hover,
+.fd-lp-fold-edit:focus-visible {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
   opacity: 1;

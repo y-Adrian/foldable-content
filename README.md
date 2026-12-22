@@ -13,7 +13,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.18.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.19.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -23,7 +23,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.5.18.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.5.19.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -35,7 +35,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 The plugin is not yet listed in the community directory. Once listed, it can also be installed from **Settings → Community plugins → Browse**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.5.18 was tested on macOS desktop with Obsidian 1.15.1, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
+Requires Obsidian **1.8.7 or later**. Version 0.5.19 was tested on macOS desktop with Obsidian 1.15.1, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
 
 ## Usage
 
@@ -97,6 +97,10 @@ The fence language (for example `bash` or `json`) sets the syntax highlighting. 
 An expanded fold body gets an accent-colored frame and tinted background in both Reading view and Live Preview, so the unfolded region stays easy to tell apart from the surrounding code. The header title and arrow keep their position when toggling; only the arrow rotates. This also works with line-number plugins that add extra left padding to code lines.
 
 In both **Live Preview and Reading view**, hover an expanded fold (or any line inside its frame) to reveal a **chevron-up** button at the right of the fold header. Click it to collapse the fold; clicking the summary row itself still toggles it. Keyboard users can also focus inside an open fold to reveal the button.
+
+In Live Preview, a code-fold header also has a pencil **Edit fold source** button, usable whether the fold is collapsed or expanded. Clicking it temporarily reveals the raw `<details>` / `<summary>` source and selects the summary title, so typing replaces the title; click the tags to edit the `<details>` attributes directly. Move the cursor outside the fold to render it again with the updated title and tags.
+
+![The Edit fold source pencil button in a code-fold header](docs/edit-fold-source.png)
 
 ![Hovering an expanded fold reveals the Collapse button](docs/hover-collapse.png)
 
@@ -177,6 +181,7 @@ Open **Settings → Foldable Content**:
 
 ## Changelog
 
+- **0.5.19** — Add an **Edit fold source** pencil button to code-block folds in Live Preview. It reveals the raw tags and selects the summary title so both the summary and `<details>` attributes can be edited in place.
 - **0.5.18** — Add the hover/focus chevron button to Reading-view folds, plus a sticky floating **Collapse** control for long Reading-view folds.
 - **0.5.17** — Localize the generated fallback fold title (`详情` in Chinese UI, `details` in English UI); explicit `<summary>` titles stay verbatim.
 - **0.5.16** — Follow Obsidian's UI language for settings, hint examples, button labels, copy feedback, and accessible fold/copy labels in both Chinese and English.

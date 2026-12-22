@@ -82,6 +82,33 @@ function parseSummaryLine(line: string): string | null {
   return match ? summaryText(match[1] ?? "") : null;
 }
 
+/**
+ * Document offsets of the text inside a `<summary>` tag, used to select a
+ * fold's title when entering source-edit mode. With no explicit summary, the
+ * collapsed range sits at the end of the line.
+ */
+export function summaryTitleRange(
+  line: string,
+  lineFrom: number,
+): { from: number; to: number } {
+  let closeAt = -1;
+  for (const match of line.matchAll(/<\/summary>/gi)) {
+    closeAt = match.index ?? closeAt;
+  }
+  if (closeAt < 0) {
+    const end = lineFrom + line.length;
+    return { from: end, to: end };
+  }
+
+  let contentStart = 0;
+  for (const match of line.matchAll(/<summary\b[^>]*>/gi)) {
+    const start = match.index ?? 0;
+    if (start >= closeAt) break;
+    contentStart = start + match[0].length;
+  }
+  return { from: lineFrom + contentStart, to: lineFrom + closeAt };
+}
+
 /** One visible code segment or one folded region of a fenced code block. */
 export type CodeBlockPart =
   | {
