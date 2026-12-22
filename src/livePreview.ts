@@ -68,9 +68,15 @@ function syncFoldWidths(view: EditorView): void {
     ".cm-line.HyperMD-codeblock",
   );
   const width = sample?.getBoundingClientRect().width ?? 0;
+  const sampleStyle = sample ? getComputedStyle(sample) : null;
   for (const fold of view.contentDOM.querySelectorAll<HTMLElement>(
     ".fd-lp-fold",
   )) {
+    // A collapsed fold is inset by the padding of its containing code line.
+    // Mirror that inset on the expanded block widget so its header text stays
+    // in exactly the same place when the fold is toggled.
+    fold.style.setProperty("--fd-fold-pad-left", sampleStyle?.paddingLeft ?? "0px");
+    fold.style.setProperty("--fd-fold-pad-right", sampleStyle?.paddingRight ?? "0px");
     if (width > 0) {
       fold.style.width = `${width}px`;
     } else {

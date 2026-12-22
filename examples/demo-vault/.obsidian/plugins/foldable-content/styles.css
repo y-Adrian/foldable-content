@@ -420,7 +420,14 @@ details.fd-prose > .fd-prose-content > :last-child {
     inset 0 1px 0 0 var(--fd-fold-frame),
     inset 1px 0 0 0 var(--fd-fold-frame),
     inset -1px 0 0 0 var(--fd-fold-frame);
+  padding-left: var(--fd-fold-pad-left, 0px);
+  padding-right: var(--fd-fold-pad-right, 0px);
+  padding-top: 5px;
   margin-bottom: 0;
+}
+
+.cm-editor .fd-lp-fold.is-open .fd-code-fold-summary {
+  min-height: 34px;
 }
 
 .cm-editor .cm-line.fd-lp-fold-body-line {
