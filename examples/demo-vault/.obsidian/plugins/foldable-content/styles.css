@@ -79,6 +79,8 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 .fd-code-block {
   --fd-code-border: var(--background-modifier-border);
+  --fd-fold-frame: var(--background-modifier-border-hover, var(--background-modifier-border));
+  --fd-fold-tint: var(--background-secondary-alt, var(--background-secondary));
   background: var(--code-background, var(--background-secondary));
   border: 1px solid var(--fd-code-border);
   border-radius: var(--radius-m, 8px);
@@ -111,6 +113,11 @@ details.fd-prose > .fd-prose-content > :last-child {
   position: relative;
   tab-size: 4;
   white-space: pre;
+}
+
+.cm-editor {
+  --fd-fold-frame: var(--background-modifier-border-hover, var(--background-modifier-border));
+  --fd-fold-tint: var(--background-secondary-alt, var(--background-secondary));
 }
 
 .fd-code-block pre.fd-code-pre > code {
@@ -395,4 +402,38 @@ details.fd-prose > .fd-prose-content > :last-child {
 .fd-lp-fold.is-open .fd-code-fold-meta,
 .fd-lp-fold.is-open .fd-lp-fold-copy {
   display: none;
+}
+
+/* An expanded code fold gets a subtle framed area so it stays easy to tell
+   apart from the code above and below it, in both Reading view and Live
+   Preview. box-shadow draws the frame without changing the measured width. */
+.fd-code-block > .fd-code-fold[open] {
+  background: var(--fd-fold-tint);
+  border-radius: var(--radius-s, 5px);
+  box-shadow: inset 0 0 0 1px var(--fd-fold-frame);
+}
+
+.cm-editor .fd-lp-fold.is-open {
+  background: var(--fd-fold-tint);
+  border-radius: var(--radius-s, 5px) var(--radius-s, 5px) 0 0;
+  box-shadow:
+    inset 0 1px 0 0 var(--fd-fold-frame),
+    inset 1px 0 0 0 var(--fd-fold-frame),
+    inset -1px 0 0 0 var(--fd-fold-frame);
+  margin-bottom: 0;
+}
+
+.cm-editor .cm-line.fd-lp-fold-body-line {
+  background-color: var(--fd-fold-tint);
+  box-shadow:
+    inset 1px 0 0 0 var(--fd-fold-frame),
+    inset -1px 0 0 0 var(--fd-fold-frame);
+}
+
+.cm-editor .cm-line.fd-lp-fold-body-last {
+  border-radius: 0 0 var(--radius-s, 5px) var(--radius-s, 5px);
+  box-shadow:
+    inset 1px 0 0 0 var(--fd-fold-frame),
+    inset -1px 0 0 0 var(--fd-fold-frame),
+    inset 0 -1px 0 0 var(--fd-fold-frame);
 }

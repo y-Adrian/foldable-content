@@ -521,15 +521,26 @@ export class LivePreviewController {
               body.from,
             ),
           );
-          // A replacement that spans into the body's line start makes
-          // Obsidian skip its code-block line decoration for that first line.
-          // Restore the same classes so it keeps the code font, background,
-          // padding, and measured line height.
-          ranges.push(
-            Decoration.line({
-              class: "HyperMD-codeblock HyperMD-codeblock-bg",
-            }).range(body.from),
-          );
+          const bodyLast = closer.number - 1;
+          for (let lineNumber = body.number; lineNumber <= bodyLast; lineNumber += 1) {
+            const line = state.doc.line(lineNumber);
+            const classes = ["fd-lp-fold-body-line"];
+            if (lineNumber === body.number) {
+              // A replacement that spans into the body's line start makes
+              // Obsidian skip its code-block line decoration for that first
+              // line. Restore the same classes so it keeps the code font,
+              // background, padding, and measured line height.
+              classes.push(
+                "HyperMD-codeblock",
+                "HyperMD-codeblock-bg",
+                "fd-lp-fold-body-first",
+              );
+            }
+            if (lineNumber === bodyLast) classes.push("fd-lp-fold-body-last");
+            ranges.push(
+              Decoration.line({ class: classes.join(" ") }).range(line.from),
+            );
+          }
           ranges.push(
             Decoration.replace({}).range(
               closer.from,

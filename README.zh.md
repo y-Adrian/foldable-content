@@ -27,11 +27,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.9 修复：** 将最低 Obsidian 版本调整为 1.8.7，以匹配 `getLanguage()` API 的要求。
 
+> **v0.5.10 改动：** 为阅读视图和 Live Preview 中展开后的代码块折叠区域添加淡色背景与细边框，方便与周围代码区分。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.9.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.10.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -41,7 +43,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.9.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.10.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -53,7 +55,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.9 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.10 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -111,6 +113,8 @@ $ echo $?
 渲染后，`$ npm run build` 和 `$ echo $?` / `0` 一直可见；中间折叠栏可以单独展开。**这是代码块中一段内容的折叠，不是整个代码块折叠。** 同一个代码块里可以写多个独立区域；区域不能嵌套，嵌套的开头标签会当作普通内容隐藏，未配对的标签会原样显示在代码中。
 
 代码块本身的围栏语言（如 `bash`、`json`）决定高亮语言。标签之外的代码会继续高亮，折叠区域展开后也使用同一语言。语言未知或没有写语言时按纯文本显示。
+
+代码块内的折叠区域展开后，会用淡色背景与细边框框出，方便和标签之外的代码区分。
 
 | 写法 | 作用 |
 | --- | --- |
