@@ -129,8 +129,8 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 /* We provide one button that copies the complete, marker-free source. Any
    native per-<pre> button produced by another postprocessor is suppressed. */
-.fd-code-block pre > .copy-code-button {
-  display: none !important;
+.fd-code-block.fd-code-block pre.fd-code-pre > button.copy-code-button {
+  display: none;
 }
 
 .fd-code-fold {
@@ -280,8 +280,8 @@ details.fd-prose > .fd-prose-content > :last-child {
 }
 
 @media print {
-  .fd-code-copy {
-    display: none !important;
+  .fd-code-block .fd-code-copy {
+    display: none;
   }
 
   .fd-code-fold:not([open]) > .fd-code-fold-body {
@@ -304,7 +304,6 @@ details.fd-prose > .fd-prose-content > :last-child {
   margin: 5px 0 6px;
   max-width: 100%;
   overflow: hidden;
-  text-indent: 0;
   white-space: normal;
 }
 

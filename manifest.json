@@ -1,9 +1,9 @@
 {
   "id": "foldable-content",
   "name": "Foldable Content",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "minAppVersion": "1.5.12",
-  "description": "用同一套 details / summary 标签折叠正文与代码块中的长内容，让教程主线始终紧凑易读。",
+  "description": "Fold long prose and code excerpts into expandable details sections without turning a whole code block into a fold.",
   "author": "Adrian Tobar",
   "isDesktopOnly": true
 }
