@@ -374,6 +374,43 @@ details.fd-prose > .fd-prose-content > :last-child {
   opacity: 1;
 }
 
+.fd-lp-fold-collapse {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: none;
+  flex: 0 0 auto;
+  height: 24px;
+  justify-content: center;
+  margin-left: 2px;
+  opacity: 0.65;
+  padding: 0;
+  width: 24px;
+}
+
+.fd-lp-fold-collapse svg {
+  height: 15px;
+  width: 15px;
+}
+
+.fd-lp-fold-collapse:hover,
+.fd-lp-fold-collapse:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  opacity: 1;
+}
+
+/* Offer a comfortable collapse target when the reader points at an expanded
+   fold's header or any line in its body (the border is part of that hit area). */
+.cm-editor .fd-lp-fold.is-open:hover .fd-lp-fold-collapse,
+.cm-editor .fd-lp-fold.is-open:focus-within .fd-lp-fold-collapse,
+.cm-editor .cm-content:has(.fd-lp-fold-body-line:hover) .fd-lp-fold.is-open .fd-lp-fold-collapse {
+  display: inline-flex;
+}
+
 .fd-lp-fold-header:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
@@ -423,15 +460,31 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 .cm-editor .fd-lp-fold.is-open {
   background: var(--fd-fold-tint);
-  border-radius: var(--radius-s, 5px) var(--radius-s, 5px) 0 0;
-  box-shadow:
-    inset 0 1px 0 0 var(--fd-fold-frame),
-    inset 1px 0 0 0 var(--fd-fold-frame),
-    inset -1px 0 0 0 var(--fd-fold-frame);
+  border-radius: var(--radius-s, 5px);
+  overflow: visible;
   padding-left: var(--fd-fold-pad-left, 0px);
   padding-right: var(--fd-fold-pad-right, 0px);
   padding-top: 5px;
   margin-bottom: 0;
+  position: relative;
+  z-index: 1;
+}
+
+/* One overlay paints the entire frame above body lines and line-number
+   gutters. Its height is supplied by syncFoldWidths() from line-block
+   geometry, so it remains correct for long (virtualized) folds too. */
+.cm-editor .fd-lp-fold.is-open::after {
+  border: 1px solid var(--fd-fold-frame);
+  border-radius: var(--radius-s, 5px);
+  box-sizing: border-box;
+  content: "";
+  height: var(--fd-fold-frame-span, 100%);
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 100%;
+  z-index: 2;
 }
 
 .cm-editor .fd-lp-fold.is-open .fd-code-fold-summary {
@@ -440,15 +493,4 @@ details.fd-prose > .fd-prose-content > :last-child {
 
 .cm-editor .cm-line.fd-lp-fold-body-line {
   background-color: var(--fd-fold-tint);
-  box-shadow:
-    inset 1px 0 0 0 var(--fd-fold-frame),
-    inset -1px 0 0 0 var(--fd-fold-frame);
-}
-
-.cm-editor .cm-line.fd-lp-fold-body-last {
-  border-radius: 0 0 var(--radius-s, 5px) var(--radius-s, 5px);
-  box-shadow:
-    inset 1px 0 0 0 var(--fd-fold-frame),
-    inset -1px 0 0 0 var(--fd-fold-frame),
-    inset 0 -1px 0 0 var(--fd-fold-frame);
 }

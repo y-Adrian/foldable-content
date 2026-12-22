@@ -98,6 +98,24 @@ function syncFoldWidths(view: EditorView): void {
     } else {
       fold.style.removeProperty("width");
     }
+
+    // An open fold needs one frame around the header *and* every body line.
+    // Body lines can be covered by line-number/theme layers, so draw that
+    // frame above them as one overlay, sized from CodeMirror's line blocks
+    // (which also works when a long body is partly virtualized).
+    const closeLine = Number(fold.dataset.fdCloseLine);
+    if (fold.classList.contains("is-open") && Number.isInteger(closeLine) && closeLine > 0) {
+      try {
+        const bottom =
+          view.lineBlockAt(view.state.doc.line(closeLine).from).bottom + view.documentTop;
+        const height = bottom - fold.getBoundingClientRect().top;
+        if (height > 0) {
+          fold.style.setProperty("--fd-fold-frame-span", `${height}px`);
+        }
+      } catch {
+        // The document may have changed between measuring and reading it.
+      }
+    }
   }
 }
 
@@ -197,6 +215,8 @@ class LivePreviewFoldWidget extends WidgetType {
       other.sourcePath === this.sourcePath &&
       other.block.openLine === this.block.openLine &&
       other.fold.index === this.fold.index &&
+      other.fold.closeLine === this.fold.closeLine &&
+      other.fold.bodyStartLine === this.fold.bodyStartLine &&
       other.open === this.open &&
       other.showMeta === this.showMeta &&
       other.showCopy === this.showCopy &&
@@ -243,6 +263,7 @@ class LivePreviewFoldWidget extends WidgetType {
     const wrap = createEl("div", { cls: "fd-lp-fold" });
     if (this.open) wrap.addClass("is-open");
     wrap.dataset.fdStateKey = this.stateKey;
+    wrap.dataset.fdCloseLine = String(this.fold.closeLine);
 
     const header = wrap.createDiv({
       cls: "fd-code-fold-summary fd-lp-fold-header",
@@ -284,8 +305,34 @@ class LivePreviewFoldWidget extends WidgetType {
       });
     }
 
+    if (this.open) {
+      const collapse = header.createEl("button", {
+        cls: "fd-lp-fold-collapse clickable-icon",
+        attr: {
+          type: "button",
+          "aria-label": dynamicText().collapseFold,
+          "data-tooltip-position": "top",
+        },
+      });
+      setIcon(collapse, "chevron-up");
+      collapse.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.toggle(view);
+      });
+      collapse.addEventListener("keydown", (event) => {
+        event.stopPropagation();
+      });
+    }
+
     header.addEventListener("click", (event) => {
-      if ((event.target as Element | null)?.closest(".fd-lp-fold-copy")) return;
+      if (
+        (event.target as Element | null)?.closest(
+          ".fd-lp-fold-copy, .fd-lp-fold-collapse",
+        )
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       this.toggle(view);

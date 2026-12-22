@@ -21,6 +21,7 @@ export function dynamicText() {
   return {
     copyCode: zh ? "复制代码" : "Copy code",
     copyFold: zh ? "复制折叠内容" : "Copy folded content",
+    collapseFold: zh ? "折叠" : "Collapse",
     copied: zh ? "已复制" : "Copied",
     copyFailed: zh ? "复制失败，请手动选择文本" : "Could not copy — select the text manually",
     placeholder: zh ? "在这里写入要折叠的内容" : "Write the content to fold here",
