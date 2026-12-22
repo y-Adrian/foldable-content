@@ -25,8 +25,18 @@ import {
 vi.mock("obsidian", () => ({ getLanguage: vi.fn(() => "en") }));
 
 describe("default titles", () => {
-  it("uses the literal lowercase details label when no summary is given", () => {
+  it("keeps the literal lowercase fallback constant for parser defaults", () => {
     expect(DEFAULT_TITLES).toEqual({ fold: "details", "fold-code": "details" });
+    expect(defaultTitle("fold")).toBe("details");
+    expect(defaultTitle("fold-code")).toBe("details");
+  });
+
+  it("localizes a generated fallback title without changing explicit titles", () => {
+    vi.mocked(getLanguage).mockReturnValue("zh-CN");
+    expect(defaultTitle("fold")).toBe("详情");
+    expect(defaultTitle("fold-code")).toBe("详情");
+
+    vi.mocked(getLanguage).mockReturnValue("en");
     expect(defaultTitle("fold")).toBe("details");
     expect(defaultTitle("fold-code")).toBe("details");
   });

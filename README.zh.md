@@ -41,11 +41,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.16 改进：** 插件界面文本会跟随 Obsidian 的界面语言在中文和英文之间切换，包括设置项、语法示例、按钮提示、复制反馈以及折叠和复制操作的无障碍标签。
 
+> **v0.5.17 调整：** 没有 `<summary>` 时，中文界面默认显示 **详情**，英文界面默认显示 **details**；显式写出的标题保持不变。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.16.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.17.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -55,7 +57,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.16.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.17.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -67,7 +69,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.16 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.17 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -93,7 +95,7 @@ systemctl cat demo-api
 ````
 
 - `<details>` 默认折叠；写成 `<details open>` 则初始展开。`<summary>` 与正文之间留一个空行，`<details>`、`<summary>` 和 `</details>` 各自独占一行。
-- 也可以写成 `<details open><summary>标题</summary>`；没有 `<summary>` 时使用小写 `details` 作为默认标题。
+- 也可以写成 `<details open><summary>标题</summary>`；没有 `<summary>` 时，英文界面使用 `details`，中文界面使用 `详情` 作为默认标题。
 - 标签之间的内容按普通 Markdown 渲染：支持列表、表格、公式、图片、提示框和普通围栏代码块。代码块里即使出现 `<details>` 文本也不会被误认为正文折叠。
 - 折叠区域里的另一组 `<details>` 不会被识别成嵌套折叠；需要收起一长段内容时，写一层就够了。未闭合的标签不会生成折叠区域。
 - 在 Live Preview 中，插件会把正文折叠渲染成可点击的折叠单元；要修改正文时请切到**源码模式**（命令面板里的 Toggle source mode），或者把光标定位进该块行范围内，此时会暂时显示原始源码。移开光标后恢复渲染。
@@ -140,7 +142,7 @@ $ echo $?
 | --- | --- |
 | `<details>` | 开始一个折叠区域，默认折叠（受设置影响） |
 | `<details open>` | 开始一个折叠区域并默认展开 |
-| `<summary>标题</summary>` | 折叠栏标题；建议单独一行，也可以紧跟在 `<details>` 后面；没有时正文和代码块都默认显示 `details` |
+| `<summary>标题</summary>` | 折叠栏标题；建议单独一行，也可以紧跟在 `<details>` 后面；没有时正文和代码块在英文界面显示 `details`，中文界面显示 `详情` |
 | `</details>` | 结束当前折叠区域，必须独占一行 |
 
 正文和代码块使用完全相同的标签。例如，下面只包住 JSON 的 `checks` 字段：
@@ -209,7 +211,7 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 35 项单元测试
+npm test             # 36 项单元测试
 npm run check        # TypeScript 类型检查
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）

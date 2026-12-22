@@ -13,7 +13,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.16.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.17.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -23,7 +23,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.5.16.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.5.17.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -35,7 +35,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 The plugin is not yet listed in the community directory. Once listed, it can also be installed from **Settings → Community plugins → Browse**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.5.16 was tested on macOS desktop with Obsidian 1.14.4, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
+Requires Obsidian **1.8.7 or later**. Version 0.5.17 was tested on macOS desktop with Obsidian 1.14.4, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
 
 ## Usage
 
@@ -61,7 +61,7 @@ systemctl cat demo-api
 ````
 
 - `<details>` starts collapsed. Use `<details open>` to start expanded. Leave a blank line between `<summary>` and the body, and put `<details>`, `<summary>`, and `</details>` on their own lines.
-- `<details open><summary>Title</summary>` on one line is also accepted. When `<summary>` is omitted, the title is the lowercase word `details`.
+- `<details open><summary>Title</summary>` on one line is also accepted. When `<summary>` is omitted, the title is `details` in English UI and `详情` in Chinese UI.
 - Content between the tags is rendered as ordinary Markdown: lists, tables, math, images, callouts, and fenced code blocks are supported. `<details>` text inside a fenced code block is not mistaken for prose folding.
 - Nested folds are not supported: a second `<details>` inside a fold region is treated as ordinary content. Unclosed tags do not produce a fold region.
 - In Live Preview, prose folds are rendered as clickable units. To edit the Markdown body, switch to **Source mode** (via the command palette) or move the cursor into the block's line range. The raw source is shown while the cursor is in the range and the fold is rendered again when the cursor leaves it.
@@ -108,7 +108,7 @@ For a fold that is taller than the viewport, a floating **Collapse** button sits
 | --- | --- |
 | `<details>` | Start a fold region; collapsed by default, subject to settings |
 | `<details open>` | Start a fold region expanded |
-| `<summary>Title</summary>` | Fold title. Put it on its own line or directly after `<details>`. When omitted, both prose and code folds display `details` |
+| `<summary>Title</summary>` | Fold title. Put it on its own line or directly after `<details>`. When omitted, prose and code folds display `details` in English UI or `详情` in Chinese UI |
 | `</details>` | End the current fold region; must be on its own line |
 
 Prose and code blocks use exactly the same tags. The following JSON example folds only the `checks` field:
@@ -173,6 +173,7 @@ Open **Settings → Foldable Content**:
 
 ## Changelog
 
+- **0.5.17** — Localize the generated fallback fold title (`详情` in Chinese UI, `details` in English UI); explicit `<summary>` titles stay verbatim.
 - **0.5.16** — Follow Obsidian's UI language for settings, hint examples, button labels, copy feedback, and accessible fold/copy labels in both Chinese and English.
 - **0.5.15** — Attach the floating Collapse button to the fold's right border at the top of the visible page instead of leaving it at the outer edge of the editor.
 - **0.5.14** — Keep the expanded frame continuous through long virtualized folds with per-line borders, and add a top-right floating Collapse button while a fold header is scrolled out of view.
@@ -194,7 +195,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 35 unit tests
+npm test             # 36 unit tests
 npm run check        # TypeScript type check
 npm run build        # writes main.js to the project root
 npm run dev          # watch and rebuild incrementally; reload the plugin in Obsidian

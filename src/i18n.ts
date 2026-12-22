@@ -13,7 +13,9 @@ export function t(zh: string, en: string): string {
 }
 
 export function defaultTitle(kind: "fold" | "fold-code"): string {
-  return DEFAULT_TITLES[kind];
+  // A generated fallback title is user-facing text, so follow the UI language.
+  // Explicit <summary> titles written in the note are always kept verbatim.
+  return t("详情", DEFAULT_TITLES[kind]);
 }
 
 export function dynamicText() {
