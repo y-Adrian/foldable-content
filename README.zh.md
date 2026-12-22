@@ -25,11 +25,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.8 改动：** 修复源码审核问题：改用 Obsidian 的 DOM 创建方法、`getLanguage()` 和声明式设置定义；使用 Prism token 安全构建高亮 DOM，不再写入 `innerHTML`；把 CodeMirror 包声明为运行时依赖。
 
+> **v0.5.9 修复：** 将最低 Obsidian 版本调整为 1.8.7，以匹配 `getLanguage()` API 的要求。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.8.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.9.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -39,7 +41,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.8.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.9.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -51,7 +53,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.5.12 或更高版本**。v0.5.8 已在 macOS 桌面版 **1.5.12**、**1.14.4** 和 **1.15.1** 上实际验证（包括 Live Preview 的行号显示）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.9 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示）；本版本仅支持桌面端。
 
 ## 用法
 
