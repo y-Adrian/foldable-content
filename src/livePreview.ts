@@ -429,14 +429,25 @@ class FloatingFoldCollapse {
     }
 
     let key: string | null = null;
+    let anchor: HTMLElement | null = null;
     for (const line of this.view.contentDOM.querySelectorAll<HTMLElement>(
       ".fd-lp-fold-body-line",
     )) {
       const lineKey = line.dataset.fdFoldKey;
       if (lineKey && !headerKeys.has(lineKey) && intersects(line)) {
         key = lineKey;
+        anchor = line;
         break;
       }
+    }
+
+    if (anchor) {
+      // Hug the visible fold's right border and pin the control to the top of
+      // the scrolling viewport rather than to the editor's outer edge.
+      const editor = this.view.dom.getBoundingClientRect();
+      const line = anchor.getBoundingClientRect();
+      this.button.style.right = `${Math.max(0, editor.right - line.right)}px`;
+      this.button.style.top = `${Math.max(0, bounds.top - editor.top)}px`;
     }
 
     this.key = key;

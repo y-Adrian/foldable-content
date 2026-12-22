@@ -530,8 +530,6 @@ details.fd-prose > .fd-prose-content > :last-child {
   gap: 3px;
   padding: 3px 8px;
   position: absolute;
-  right: 14px;
-  top: 10px;
   z-index: 20;
 }
 

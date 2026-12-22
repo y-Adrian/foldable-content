@@ -37,11 +37,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.14 修复：** 长折叠滚动到较深处、标题栏已经离开视野时，编辑器右上角会固定显示 **折叠** 按钮；边框改在每一行正文上连续绘制，长折叠与虚拟化时不再断边。标题栏回到视野后，右上角按钮自动隐藏。
 
+> **v0.5.15 调整：** 长折叠的浮动折叠按钮改为固定在页面显示内容的顶部、紧贴折叠区域的右边框，不再停留在编辑器最外侧。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.14.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.15.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -51,7 +53,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.14.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.15.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -63,7 +65,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.14 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.15 已在 macOS 桌面版 **1.14.4** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -128,9 +130,9 @@ $ echo $?
 
 ![鼠标悬浮在展开区域上时，标题栏右侧显示折叠按钮](docs/hover-collapse.png)
 
-对于超过一屏的长折叠，当标题栏已经滚出视野、而展开的正文仍在屏幕内时，编辑器右上角会固定显示一个 **Collapse** 按钮，随时点击即可折叠。边框会在每一行正文上连续绘制，滚动到长折叠的任意位置都不会中断。标题栏重新进入视野后，右上角的浮动按钮会自动隐藏。
+对于超过一屏的长折叠，当标题栏已经滚出视野、而展开的正文仍在屏幕内时，页面显示内容的顶部会固定显示一个 **Collapse** 按钮，并紧贴折叠区域的右边框。边框会在每一行正文上连续绘制，滚动到长折叠的任意位置都不会中断。标题栏重新进入视野后，浮动按钮会自动隐藏。
 
-![长折叠滚动到较深处时，右上角固定显示 Collapse 按钮](docs/long-fold-collapse.png)
+![长折叠滚动到较深处时，Collapse 按钮固定在可见内容顶部并紧贴右边框](docs/long-fold-collapse.png)
 
 | 写法 | 作用 |
 | --- | --- |

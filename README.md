@@ -13,7 +13,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.14.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.15.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -23,7 +23,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.5.14.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.5.15.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -35,7 +35,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 The plugin is not yet listed in the community directory. Once listed, it can also be installed from **Settings → Community plugins → Browse**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.5.14 was tested on macOS desktop with Obsidian 1.14.4, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
+Requires Obsidian **1.8.7 or later**. Version 0.5.15 was tested on macOS desktop with Obsidian 1.14.4, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
 
 ## Usage
 
@@ -100,9 +100,9 @@ In Live Preview, hover an expanded fold (or any line inside its frame) to reveal
 
 ![Hovering an expanded fold reveals the Collapse button](docs/hover-collapse.png)
 
-For a fold that is taller than the viewport, a floating **Collapse** button stays at the top-right of the editor while an expanded fold body is visible below its scrolled-away header. The frame is painted on each visible body line, so its borders continue through long or virtualized folds. The floating button disappears again once its header is back in view.
+For a fold that is taller than the viewport, a floating **Collapse** button sits at the top of the visible page, flush with the fold's right border, while an expanded fold body is visible below its scrolled-away header. The frame is painted on each visible body line, so its borders continue through long or virtualized folds. The floating button disappears again once its header is back in view.
 
-![A Collapse button stays at the top-right while scrolled deep into a long fold](docs/long-fold-collapse.png)
+![A Collapse button sits at the viewport top, flush with the fold's right border, while scrolled deep into a long fold](docs/long-fold-collapse.png)
 
 | Syntax | Effect |
 | --- | --- |
@@ -173,6 +173,7 @@ Open **Settings → Foldable Content**:
 
 ## Changelog
 
+- **0.5.15** — Attach the floating Collapse button to the fold's right border at the top of the visible page instead of leaving it at the outer edge of the editor.
 - **0.5.14** — Keep the expanded frame continuous through long virtualized folds with per-line borders, and add a top-right floating Collapse button while a fold header is scrolled out of view.
 - **0.5.12** — Make the expanded fold frame accent-colored and more visible; mirror the actual gutters added by line-number plugins (fixes header position shifting with Code Block Numbers).
 - **0.5.13** — Draw the Live Preview fold frame as one overlay so its left edge is not hidden by line-number gutters, and add a hover-revealed Collapse button on expanded folds.
