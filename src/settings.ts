@@ -73,8 +73,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
           {
             name: t("自动补全折叠框架", "Auto-complete the fold skeleton"),
             desc: t(
-              "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。",
-              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary.",
+              "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用“补全折叠框架”命令或快捷键。",
+              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off.",
             ),
             control: { type: "toggle", key: "autoComplete", defaultValue: true },
           },
@@ -190,8 +190,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       .setName(t("自动补全折叠框架", "Auto-complete the fold skeleton"))
       .setDesc(
         t(
-          "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。",
-          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary.",
+          "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用“补全折叠框架”命令或快捷键。",
+          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off.",
         ),
       )
       .addToggle((toggle) =>
@@ -246,6 +246,12 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       text: t(
         "写 <details open> 可默认展开。没有 open 属性时使用上方的“默认展开折叠内容”设置。一个代码块内可以有多个折叠区域；折叠区域不能嵌套。",
         "Write <details open> to expand by default. Without the open attribute, the Expand folds by default setting applies. Code may contain several regions; folds cannot be nested.",
+      ),
+    });
+    hint.createEl("p", {
+      text: t(
+        "提示：在 设置 → 快捷键 中搜索 Foldable Content，可为“补全折叠框架”或“将选中内容包进折叠块”绑定快捷键。",
+        "Tip: go to Settings → Hotkeys and search for Foldable Content to bind Complete the fold skeleton or Wrap selection in a fold block.",
       ),
     });
   }

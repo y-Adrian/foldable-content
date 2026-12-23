@@ -10,7 +10,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 - **正文折叠**：在笔记正文里写 `<details>`、`<summary>标题</summary>` 和 `</details>`。不需要在每行前面加 `>`，也不占用代码围栏语法；里面可以正常写列表、表格、公式、图片和普通代码块。
 - **代码块内局部折叠**：在普通围栏代码块中写同一组标签，只包住需要隐藏的代码行；代码块其它部分仍然一直显示，不会把整个代码块变成一个折叠单元。阅读视图和 Live Preview 都支持。
-- **自动补全折叠框架**：在源码模式或 Live Preview 中，一行只写到 `<details>` 或 `<details open>` 时，插件会补上 `<summary></summary>`、正文空行和 `</details>`，并把光标放进 `<summary>`。
+- **自动补全折叠框架**：在源码模式或 Live Preview 中，一行只写到 `<details>` 或 `<details open>` 时，插件会补上 `<summary></summary>`、正文空行和 `</details>`，并把光标放进 `<summary>`。同名的补全命令也可以从命令面板执行，或绑定为快捷键。
 
 ![只折叠代码块中间长输出的效果](docs/demo-code-fold.png)
 
@@ -50,11 +50,13 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.20 改进：** 在源码模式和 Live Preview 中，一行只写 `<details>` 或 `<details open>` 时会自动补全 `<summary></summary>`、正文空行和 `</details>`，光标直接定位在 `<summary>` 内。补全会保留缩进和属性，在围栏代码块内同样有效，也可以在设置里关闭。
 
+> **v0.5.21 改进：** 新增 **补全折叠框架** 命令，可在命令面板执行，也可在 Obsidian 自带的 **设置 → 快捷键** 中分配快捷键；关闭自动补全后命令仍然可用。中英文文档补充了快捷键设置方式和命令行为。
+
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.20.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.21.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -64,7 +66,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.20.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.21.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -76,7 +78,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.20 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.21 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -116,7 +118,9 @@ systemctl cat demo-api
 </details>
 ```
 
-补全会保留当前行的缩进和 `open` 等属性，在围栏代码块内同样有效；行内普通文字里的 `<details>` 或已经闭合的标签不会触发。可在 **设置 → Foldable Content → 自动补全折叠框架** 中关闭。
+补全会保留当前行的缩进和 `open` 等属性，在围栏代码块内同样有效；行内普通文字里的 `<details>` 或已经闭合的标签不会触发。可在 **设置 → Foldable Content → 自动补全折叠框架** 中关闭；这只会关闭自动触发，不会禁用补全命令。
+
+**快捷键：** 打开 **设置 → 快捷键**，搜索 **Foldable Content**，点击 **补全折叠框架** 或 **将选中内容包进折叠块** 右侧的 `+`，再按下想用的组合键。两个命令默认都没有绑定快捷键；绑定由 Obsidian 保存，跟随本机设置。关闭自动补全后，仍可执行 **补全折叠框架** 命令：光标位于独立的 `<details>` / `<details open>` 行时原地补全；有选区时用空框架替换选区；没有选区时在光标处插入空框架（空行会保留当前缩进）。
 
 展开后的样子（演示仓库里的“完整的检查记录”）：
 
@@ -199,7 +203,7 @@ $ echo $?
 | 在本次会话中记住代码内折叠状态 / Remember code-fold state for this session | 开 | 视图重绘、切换阅读视图与 Live Preview 时保留代码区域内折叠的手动切换；重启 Obsidian 后重置为源码/设置状态 |
 | 显示语言与行数 / Show language and line count | 开 | 在折叠状态的代码折叠栏右侧显示 `bash · 11 lines`、`JSON · 9 lines` 等；展开后隐藏，让代码区保持连续 |
 | 显示复制代码按钮 / Show code copy button | 开 | 阅读视图的代码块复制按钮复制完整代码（包括隐藏部分）；Live Preview 折叠状态的折叠栏复制按钮只复制折叠内容，展开后隐藏 |
-| 自动补全折叠框架 / Auto-complete the fold skeleton | 开 | 在源码模式或 Live Preview 中，当一行只包含 `<details>` 或 `<details open>` 时，自动补全为带 `<summary></summary>`、正文空行和 `</details>` 的完整框架，并把光标放进 `<summary>`；保留缩进和属性，代码块内同样有效 |
+| 自动补全折叠框架 / Auto-complete the fold skeleton | 开 | 在源码模式或 Live Preview 中，当一行只包含 `<details>` 或 `<details open>` 时，自动补全为带 `<summary></summary>`、正文空行和 `</details>` 的完整框架，并把光标放进 `<summary>`；保留缩进和属性，代码块内同样有效。关闭只禁用自动触发，补全命令仍可用 |
 
 ![Foldable Content 设置页](docs/settings.png)
 
@@ -207,9 +211,10 @@ $ echo $?
 
 - 在阅读视图中，代码块右上角的复制按钮复制的是**移除 `<details>`、`<summary>`、`</details>` 标签后的完整代码**，不是当前可见的片段。
 - 在 Live Preview 中，折叠状态的折叠栏右侧复制按钮只复制**被折叠的代码行**（不含标签或 `<summary>` 行）；展开后这个按钮隐藏，让代码区保持连续。折叠和复制都不会改动笔记源码。
-- 命令面板里有一个命令：**Foldable Content: 将选中内容包进折叠块**。选中一段 Markdown 再执行，它会保留选区原有的 Markdown，并用 `<details>` / `<summary>` / `</details>` 包起来；**不会给每一行添加 `>`，也不会把正文放进代码围栏**。没有选区时会插入带占位文字的折叠块；默认是折叠还是展开，由上面的“默认展开折叠内容”设置决定。
+- 命令面板里有 **Foldable Content: 将选中内容包进折叠块**。选中一段 Markdown 再执行，它会保留选区原有的 Markdown，并用 `<details>` / `<summary>` / `</details>` 包起来；**不会给每一行添加 `>`，也不会把正文放进代码围栏**。没有选区时会插入带占位文字的折叠块；默认是折叠还是展开，由上面的“默认展开折叠内容”设置决定。
+- 命令面板里还有 **Foldable Content: 补全折叠框架**。光标位于独立的 `<details>` / `<details open>` 行时原地补全；有选区时用空框架替换选区；没有选区时在光标处插入空框架。关闭自动补全后仍然可用。
 - 正文折叠的手动展开状态不会写入源码；切换视图或重新渲染后会回到源码中的 `open` 属性或“默认展开折叠内容”设置决定的状态。只有代码块内的折叠状态会在本次会话中记住。
-- 命令默认没有绑定快捷键；编辑器里的命令名称会跟随 Obsidian 界面语言。
+- 命令默认没有绑定快捷键；可在 **设置 → 快捷键** 中搜索 **Foldable Content** 并给任一命令绑定快捷键；命令名称会跟随 Obsidian 界面语言。
 
 ## 演示仓库
 
@@ -238,7 +243,7 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 43 项单元测试
+npm test             # 45 项单元测试
 npm run check        # TypeScript 类型检查
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）

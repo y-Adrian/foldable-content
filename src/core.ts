@@ -106,6 +106,21 @@ export function detailsSkeleton(line: string): DetailsSkeleton | null {
   return { text, cursor };
 }
 
+/**
+ * Convert a skeleton's cursor offset into the line/column pair accepted by
+ * Obsidian's Editor API. The opening line is the line being completed.
+ */
+export function skeletonCursorPosition(
+  skeleton: DetailsSkeleton,
+  openingLine: number,
+): { line: number; ch: number } {
+  const lines = skeleton.text.slice(0, skeleton.cursor).split("\n");
+  return {
+    line: openingLine + lines.length - 1,
+    ch: lines.at(-1)?.length ?? 0,
+  };
+}
+
 function parseSummaryLine(line: string): string | null {
   const match = SUMMARY_LINE_RE.exec(line);
   return match ? summaryText(match[1] ?? "") : null;

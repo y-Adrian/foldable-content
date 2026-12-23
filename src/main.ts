@@ -9,12 +9,14 @@ import {
 } from "obsidian";
 import {
   buildFoldSnippet,
+  detailsSkeleton,
   formatMeta,
   makeCodeFoldKey,
   normaliseCodeSource,
   normaliseLanguage,
   parseCodeBlock,
   scanProseFolds,
+  skeletonCursorPosition,
   type CodeBlockPart,
 } from "./core";
 import {
@@ -192,6 +194,55 @@ export default class FoldableDetailsPlugin extends Plugin {
           initialOpen: this.settings.defaultOpen,
         });
         editor.replaceSelection(snippet);
+      },
+    });
+
+    this.addCommand({
+      id: "complete-fold-skeleton",
+      name: t("补全折叠框架", "Complete the fold skeleton"),
+      editorCallback: (editor) => {
+        const cursor = editor.getCursor();
+        const line = editor.getLine(cursor.line);
+        const openingTag = this.settings.defaultOpen ? "<details open>" : "<details>";
+
+        if (editor.somethingSelected()) {
+          const snippet = detailsSkeleton(openingTag);
+          if (!snippet) return;
+          const selectionStart = editor.getCursor("from");
+          editor.replaceSelection(snippet.text);
+          editor.setCursor(skeletonCursorPosition(snippet, selectionStart.line));
+          return;
+        }
+
+        // If the cursor is on a standalone opener, complete that line in place
+        // (including its indentation and attributes).
+        const completion = detailsSkeleton(line);
+        if (completion) {
+          editor.replaceRange(
+            completion.text,
+            { line: cursor.line, ch: 0 },
+            { line: cursor.line, ch: line.length },
+          );
+          editor.setCursor(skeletonCursorPosition(completion, cursor.line));
+          return;
+        }
+
+        // Otherwise insert a fresh skeleton at the cursor. On an empty line,
+        // keep that line's indentation on every generated line.
+        const emptyLine = line.trim().length === 0;
+        const indent = emptyLine ? (/^[ \t]*/.exec(line)?.[0] ?? "") : "";
+        const snippet = detailsSkeleton(`${indent}${openingTag}`);
+        if (!snippet) return;
+        if (emptyLine) {
+          editor.replaceRange(
+            snippet.text,
+            { line: cursor.line, ch: 0 },
+            { line: cursor.line, ch: line.length },
+          );
+        } else {
+          editor.replaceSelection(snippet.text);
+        }
+        editor.setCursor(skeletonCursorPosition(snippet, cursor.line));
       },
     });
   }

@@ -14,6 +14,7 @@ import {
   parseDetailsOpening,
   scanFencedCodeBlocks,
   scanProseFolds,
+  skeletonCursorPosition,
   summaryTitleRange,
 } from "../src/core";
 import {
@@ -144,6 +145,23 @@ describe("detailsSkeleton", () => {
     expect(detailsSkeleton("<details/>")).toBeNull();
     expect(detailsSkeleton("<details open/>")).toBeNull();
     expect(detailsSkeleton("</details>")).toBeNull();
+  });
+});
+
+describe("skeletonCursorPosition", () => {
+  it("places the cursor inside the empty summary on the following line", () => {
+    const skeleton = detailsSkeleton("<details>");
+    expect(skeleton).not.toBeNull();
+    if (!skeleton) return;
+    expect(skeletonCursorPosition(skeleton, 7)).toEqual({ line: 8, ch: 9 });
+    expect(skeleton.text.slice(0, skeleton.cursor)).toBe("<details>\n<summary>");
+  });
+
+  it("accounts for indentation on the summary line", () => {
+    const skeleton = detailsSkeleton("    <details open>");
+    expect(skeleton).not.toBeNull();
+    if (!skeleton) return;
+    expect(skeletonCursorPosition(skeleton, 3)).toEqual({ line: 4, ch: 13 });
   });
 });
 
