@@ -9,6 +9,8 @@ export interface FoldableDetailsSettings {
   rememberState: boolean;
   showLineCount: boolean;
   showCopyButton: boolean;
+  /** Complete a standalone `<details>` opener into an empty fold skeleton. */
+  autoComplete: boolean;
 }
 
 export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
@@ -16,6 +18,7 @@ export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
   rememberState: true,
   showLineCount: true,
   showCopyButton: true,
+  autoComplete: true,
 };
 
 export class FoldableDetailsSettingTab extends PluginSettingTab {
@@ -68,6 +71,14 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
             control: { type: "toggle", key: "showCopyButton", defaultValue: true },
           },
           {
+            name: t("自动补全折叠框架", "Auto-complete the fold skeleton"),
+            desc: t(
+              "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。",
+              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary.",
+            ),
+            control: { type: "toggle", key: "autoComplete", defaultValue: true },
+          },
+          {
             name: t("折叠语法提示", "Fold syntax reminder"),
             render: (setting) => {
               this.renderHint(setting.settingEl.createDiv({ cls: "fd-settings-hint" }));
@@ -83,6 +94,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     if (key === "rememberState") return this.plugin.settings.rememberState;
     if (key === "showLineCount") return this.plugin.settings.showLineCount;
     if (key === "showCopyButton") return this.plugin.settings.showCopyButton;
+    if (key === "autoComplete") return this.plugin.settings.autoComplete;
     return undefined;
   }
 
@@ -92,6 +104,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     else if (key === "rememberState") this.plugin.settings.rememberState = value;
     else if (key === "showLineCount") this.plugin.settings.showLineCount = value;
     else if (key === "showCopyButton") this.plugin.settings.showCopyButton = value;
+    else if (key === "autoComplete") this.plugin.settings.autoComplete = value;
     else return;
     if (key === "rememberState" && !value) this.plugin.clearRememberedState();
     await this.plugin.saveSettings();
@@ -168,6 +181,22 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.showCopyButton).onChange(async (value) => {
           this.plugin.settings.showCopyButton = value;
+          await this.plugin.saveSettings();
+          this.plugin.refreshPreviews();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t("自动补全折叠框架", "Auto-complete the fold skeleton"))
+      .setDesc(
+        t(
+          "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。",
+          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.autoComplete).onChange(async (value) => {
+          this.plugin.settings.autoComplete = value;
           await this.plugin.saveSettings();
           this.plugin.refreshPreviews();
         }),

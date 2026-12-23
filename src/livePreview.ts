@@ -23,6 +23,7 @@ import {
   type App,
 } from "obsidian";
 import {
+  detailsSkeleton,
   formatMeta,
   makeCodeFoldKey,
   scanFencedCodeBlocks,
@@ -583,6 +584,7 @@ export class LivePreviewController {
         },
       ),
       EditorView.updateListener.of((update) => {
+        if (update.docChanged) controller.completeDetailsOpening(update);
         const win = update.view.dom.ownerDocument.defaultView;
         if (!win) return;
         win.requestAnimationFrame(() => {
@@ -590,6 +592,37 @@ export class LivePreviewController {
         });
       }),
     ];
+  }
+
+  /**
+   * Turn a line the user just completed as a standalone `<details>` opening
+   * tag into an empty fold skeleton. This runs from an update listener rather
+   * than an input handler because Obsidian's own editor extensions may consume
+   * text input before plugin input handlers get a chance to see it.
+   */
+  private completeDetailsOpening(update: ViewUpdate): void {
+    if (!this.host.settings.autoComplete) return;
+    if (!update.transactions.some((tr) => tr.isUserEvent("input"))) return;
+    const selection = update.state.selection.main;
+    if (!selection.empty) return;
+    const line = update.state.doc.lineAt(selection.head);
+    if (selection.head !== line.to) return;
+
+    const previous = update.startState.doc.lineAt(
+      Math.min(update.startState.doc.length, selection.head),
+    );
+    // Do not expand an opening line that was already complete. That would
+    // interrupt someone changing attributes on an existing fold.
+    if (detailsSkeleton(previous.text)) return;
+    const skeleton = detailsSkeleton(line.text);
+    if (!skeleton) return;
+
+    update.view.dispatch({
+      changes: { from: line.from, to: line.to, insert: skeleton.text },
+      selection: { anchor: line.from + skeleton.cursor },
+      userEvent: "input.complete",
+      scrollIntoView: true,
+    });
   }
 
   /** Rebuild every currently mounted Markdown editor after a settings change. */

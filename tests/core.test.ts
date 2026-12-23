@@ -4,6 +4,7 @@ import {
   DEFAULT_TITLES,
   buildFoldSnippet,
   countLines,
+  detailsSkeleton,
   formatMeta,
   makeCodeFoldKey,
   makeStateKey,
@@ -107,6 +108,42 @@ describe("summaryTitleRange", () => {
     const line = "<details open>";
     const end = 20 + line.length;
     expect(summaryTitleRange(line, 20)).toEqual({ from: end, to: end });
+  });
+});
+
+describe("detailsSkeleton", () => {
+  it("expands a bare details opener into an empty summary and closing tag", () => {
+    const result = detailsSkeleton("<details>");
+    expect(result).toEqual({
+      text: "<details>\n<summary></summary>\n\n</details>",
+      cursor: 19,
+    });
+    expect(result?.text.slice(0, result?.cursor)).toBe("<details>\n<summary>");
+  });
+
+  it("keeps attributes and repeats indentation on each line", () => {
+    const result = detailsSkeleton("  <details open class=\"wide\">");
+    expect(result?.text).toBe(
+      "  <details open class=\"wide\">\n  <summary></summary>\n\n  </details>",
+    );
+    expect(result && result.text.slice(0, result.cursor)).toBe(
+      "  <details open class=\"wide\">\n  <summary>",
+    );
+  });
+
+  it("matches case-insensitively and tolerates surrounding whitespace", () => {
+    const result = detailsSkeleton("  <DETAILS open>  ");
+    expect(result?.text).toContain("<DETAILS open>\n  <summary></summary>");
+  });
+
+  it("does not touch inline prose, completed folds, or self-closing tags", () => {
+    expect(detailsSkeleton("Use <details>")).toBeNull();
+    expect(detailsSkeleton("text <details> text")).toBeNull();
+    expect(detailsSkeleton("<details><summary>Title</summary>")).toBeNull();
+    expect(detailsSkeleton("<details>body")).toBeNull();
+    expect(detailsSkeleton("<details/>")).toBeNull();
+    expect(detailsSkeleton("<details open/>")).toBeNull();
+    expect(detailsSkeleton("</details>")).toBeNull();
   });
 });
 

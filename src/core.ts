@@ -77,6 +77,35 @@ export function parseDetailsOpening(line: string): DetailsOpening | null {
   };
 }
 
+export interface DetailsSkeleton {
+  /** The replacement for the whole opening-tag line. */
+  text: string;
+  /** Cursor offset within `text`, immediately after the opening `<summary>`. */
+  cursor: number;
+}
+
+/**
+ * Turn a completed, standalone `<details>` line into an empty fold skeleton.
+ * Attributes such as `open` are preserved, and the surrounding indentation is
+ * repeated on every new line. Inline prose, self-closing tags and an opening
+ * tag that already has an inline body are deliberately left alone.
+ */
+export function detailsSkeleton(line: string): DetailsSkeleton | null {
+  const match = /^([ \t]*)<details\b[^<>]*>[ \t]*$/i.exec(line);
+  if (!match) return null;
+  const indent = match[1] ?? "";
+  const openingTag = line.trim();
+  if (openingTag.endsWith("/>")) return null;
+
+  const text =
+    `${indent}${openingTag}\n` +
+    `${indent}<summary></summary>\n\n` +
+    `${indent}</details>`;
+  const cursor =
+    indent.length + openingTag.length + 1 + indent.length + "<summary>".length;
+  return { text, cursor };
+}
+
 function parseSummaryLine(line: string): string | null {
   const match = SUMMARY_LINE_RE.exec(line);
   return match ? summaryText(match[1] ?? "") : null;

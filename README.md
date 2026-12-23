@@ -8,12 +8,13 @@
 
 - **Fold prose:** write `<details>`, `<summary>Title</summary>`, and `</details>` directly in a note. No `>` prefix on every line and no outer code fence are needed. Lists, tables, math, images, callouts, and ordinary code blocks work inside.
 - **Fold part of a code block:** put the same tags inside a normal fenced code block, around only the lines you want to hide. The rest of the code block remains visible; the whole block does not become a fold. Both Reading view and Live Preview are supported.
+- **Complete the fold skeleton:** finish typing a line containing only `<details>` or `<details open>` in Source mode or Live Preview, and the plugin fills in `<summary></summary>`, a blank body line, and `</details>` for you.
 
 ## Installation
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.19.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.20.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -23,7 +24,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.5.19.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.5.20.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -35,7 +36,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 The plugin is not yet listed in the community directory. Once listed, it can also be installed from **Settings → Community plugins → Browse**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.5.19 was tested on macOS desktop with Obsidian 1.15.1, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
+Requires Obsidian **1.8.7 or later**. Version 0.5.20 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
 
 ## Usage
 
@@ -65,6 +66,17 @@ systemctl cat demo-api
 - Content between the tags is rendered as ordinary Markdown: lists, tables, math, images, callouts, and fenced code blocks are supported. `<details>` text inside a fenced code block is not mistaken for prose folding.
 - Nested folds are not supported: a second `<details>` inside a fold region is treated as ordinary content. Unclosed tags do not produce a fold region.
 - In Live Preview, prose folds are rendered as clickable units. To edit the Markdown body, switch to **Source mode** (via the command palette) or move the cursor into the block's line range. The raw source is shown while the cursor is in the range and the fold is rendered again when the cursor leaves it.
+
+**Automatic fold skeleton:** in Source mode or Live Preview, finish typing a line that contains only `<details>` or `<details open>`. The plugin expands it to the full block and places the cursor inside the empty `<summary>` so you can type the title immediately:
+
+```markdown
+<details>
+<summary></summary>
+
+</details>
+```
+
+Indentation and attributes are preserved, and the same completion works inside fenced code blocks. It does not run on inline `<details>` text or on an already completed tag. Turn it off with **Settings → Foldable Content → Auto-complete the fold skeleton**.
 
 An expanded prose fold from the demo vault, containing ordinary Markdown and code blocks:
 
@@ -147,6 +159,7 @@ Open **Settings → Foldable Content**:
 | Remember code-fold state for this session | On | Keeps manual open/closed choices for code-block regions across re-renders and view switches. Resets when Obsidian restarts |
 | Show language and line count | On | Shows `bash · 11 lines`, `JSON · 9 lines`, etc. on the right of a collapsed code-fold header. Hidden when expanded so the code area stays continuous |
 | Show code copy button | On | In Reading view, the block copy button copies the full code, including hidden lines. In Live Preview, the collapsed fold header's button copies only its folded content; it is hidden when expanded |
+| Auto-complete the fold skeleton | On | When a line in Source mode or Live Preview contains only `<details>` or `<details open>`, complete it to a full fold with `<summary></summary>`, a blank body line, and `</details>`. The cursor lands inside the summary. Preserves indentation and attributes, and works in fenced code blocks |
 
 ![Foldable Content settings](docs/settings.png)
 
@@ -181,6 +194,7 @@ Open **Settings → Foldable Content**:
 
 ## Changelog
 
+- **0.5.20** — Add auto-completion of a `<details>` / `<details open>` line into a complete fold skeleton in Source mode and Live Preview. The cursor lands inside `<summary>`, indentation and attributes are preserved, and the completion also works inside fenced code blocks. Can be disabled in settings.
 - **0.5.19** — Add an **Edit fold source** pencil button to code-block folds in Live Preview. It reveals the raw tags and selects the summary title so both the summary and `<details>` attributes can be edited in place.
 - **0.5.18** — Add the hover/focus chevron button to Reading-view folds, plus a sticky floating **Collapse** control for long Reading-view folds.
 - **0.5.17** — Localize the generated fallback fold title (`详情` in Chinese UI, `details` in English UI); explicit `<summary>` titles stay verbatim.
@@ -205,7 +219,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 36 unit tests
+npm test             # 43 unit tests
 npm run check        # TypeScript type check
 npm run build        # writes main.js to the project root
 npm run dev          # watch and rebuild incrementally; reload the plugin in Obsidian

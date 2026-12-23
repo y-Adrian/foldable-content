@@ -81,6 +81,7 @@ function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
   if (typeof record.rememberState === "boolean") loaded.rememberState = record.rememberState;
   if (typeof record.showLineCount === "boolean") loaded.showLineCount = record.showLineCount;
   if (typeof record.showCopyButton === "boolean") loaded.showCopyButton = record.showCopyButton;
+  if (typeof record.autoComplete === "boolean") loaded.autoComplete = record.autoComplete;
   return loaded;
 }
 
