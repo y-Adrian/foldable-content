@@ -2,6 +2,12 @@ import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsi
 import { t } from "./i18n";
 import type FoldableDetailsPlugin from "./main";
 
+const BUG_REPORT_URL =
+  "https://github.com/y-Adrian/foldable-content/issues/new?template=bug_report.yml";
+const FEATURE_REQUEST_URL =
+  "https://github.com/y-Adrian/foldable-content/issues/new?template=feature_request.yml";
+const ISSUES_URL = "https://github.com/y-Adrian/foldable-content/issues";
+
 export interface FoldableDetailsSettings {
   /** Initial state for prose and code folds without an `open` attribute. */
   defaultOpen: boolean;
@@ -74,7 +80,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
             name: t("自动补全折叠框架", "Auto-complete the fold skeleton"),
             desc: t(
               "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用“补全折叠框架”命令或快捷键。",
-              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off.",
+              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off. Default shortcut: ⌘H on macOS, Ctrl+H on Windows/Linux.",
             ),
             control: { type: "toggle", key: "autoComplete", defaultValue: true },
           },
@@ -83,6 +89,36 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
             render: (setting) => {
               this.renderHint(setting.settingEl.createDiv({ cls: "fd-settings-hint" }));
             },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: t("帮助与反馈", "Help and feedback"),
+        items: [
+          {
+            name: t("报告问题", "Report a bug"),
+            desc: t(
+              "打开 GitHub 的 Bug 报告表单，请附上插件版本、Obsidian 版本、系统、复现步骤，以及能展示问题的最小笔记片段。",
+              "Open the GitHub bug report form. Include your plugin version, Obsidian version, operating system, steps to reproduce, and a minimal note snippet.",
+            ),
+            action: () => window.open(BUG_REPORT_URL, "_blank", "noopener,noreferrer"),
+          },
+          {
+            name: t("建议新功能", "Request a feature"),
+            desc: t(
+              "有改进想法时，可以通过 GitHub 的功能建议表单告诉我们。",
+              "Have an idea for an improvement? Share it with the GitHub feature request form.",
+            ),
+            action: () => window.open(FEATURE_REQUEST_URL, "_blank", "noopener,noreferrer"),
+          },
+          {
+            name: t("查看已知问题", "View open issues"),
+            desc: t(
+              "搜索已经报告的问题、修复进度和社区讨论。",
+              "Search reported issues, fix progress, and community discussion.",
+            ),
+            action: () => window.open(ISSUES_URL, "_blank", "noopener,noreferrer"),
           },
         ],
       },
@@ -191,7 +227,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       .setDesc(
         t(
           "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用“补全折叠框架”命令或快捷键。",
-          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off.",
+          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off. Default shortcut: ⌘H on macOS, Ctrl+H on Windows/Linux.",
         ),
       )
       .addToggle((toggle) =>
@@ -203,6 +239,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       );
 
     this.renderHint(containerEl.createDiv({ cls: "fd-settings-hint" }));
+    this.renderFeedback(containerEl);
   }
 
   private renderHint(hint: HTMLElement): void {
@@ -250,9 +287,57 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     });
     hint.createEl("p", {
       text: t(
-        "提示：在 设置 → 快捷键 中搜索 Foldable Content，可为“补全折叠框架”或“将选中内容包进折叠块”绑定快捷键。",
-        "Tip: go to Settings → Hotkeys and search for Foldable Content to bind Complete the fold skeleton or Wrap selection in a fold block.",
+        "默认快捷键：macOS 用 ⌘H 补全折叠框架、⇧⌘H 将选中内容包进折叠块；Windows/Linux 用 Ctrl+H 和 Ctrl+Shift+H。若与系统、Obsidian 或其他插件冲突，请在 设置 → 快捷键 中搜索 Foldable Content 重新绑定。",
+        "Default shortcuts: ⌘H completes the fold skeleton and ⇧⌘H wraps the selection in a fold block on macOS; Ctrl+H and Ctrl+Shift+H do the same on Windows/Linux. If a shortcut conflicts with the system, Obsidian, or another plugin, search for Foldable Content in Settings → Hotkeys to reassign it.",
       ),
     });
+  }
+
+  private renderFeedback(containerEl: HTMLElement): void {
+    new Setting(containerEl)
+      .setName(t("帮助与反馈", "Help and feedback"))
+      .setHeading();
+
+    new Setting(containerEl)
+      .setName(t("报告问题", "Report a bug"))
+      .setDesc(
+        t(
+          "打开 GitHub 的 Bug 报告表单，请附上插件版本、Obsidian 版本、系统、复现步骤，以及能展示问题的最小笔记片段。",
+          "Open the GitHub bug report form. Include your plugin version, Obsidian version, operating system, steps to reproduce, and a minimal note snippet.",
+        ),
+      )
+      .addButton((button) =>
+        button.setButtonText(t("提交问题", "Report a bug")).onClick(() => {
+          window.open(BUG_REPORT_URL, "_blank", "noopener,noreferrer");
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t("建议新功能", "Request a feature"))
+      .setDesc(
+        t(
+          "有改进想法时，可以通过 GitHub 的功能建议表单告诉我们。",
+          "Have an idea for an improvement? Share it with the GitHub feature request form.",
+        ),
+      )
+      .addButton((button) =>
+        button.setButtonText(t("提交建议", "Send a request")).onClick(() => {
+          window.open(FEATURE_REQUEST_URL, "_blank", "noopener,noreferrer");
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(t("查看已知问题", "View open issues"))
+      .setDesc(
+        t(
+          "搜索已经报告的问题、修复进度和社区讨论。",
+          "Search reported issues, fix progress, and community discussion.",
+        ),
+      )
+      .addButton((button) =>
+        button.setButtonText(t("打开 Issues", "Open issues")).onClick(() => {
+          window.open(ISSUES_URL, "_blank", "noopener,noreferrer");
+        }),
+      );
   }
 }

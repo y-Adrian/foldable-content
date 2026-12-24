@@ -4,13 +4,15 @@
 
 作者：Adrian Tobar
 
-GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable-content) · [问题反馈](https://github.com/y-Adrian/foldable-content/issues)
+GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable-content) · [问题反馈](https://github.com/y-Adrian/foldable-content/issues/new?template=bug_report.yml) · [Issues](https://github.com/y-Adrian/foldable-content/issues)
 
 **Foldable Content** 是一个 Obsidian 插件，让教程正文只保留主线，把长日志、完整命令输出和补充说明留给想深挖的读者。正文与代码块内折叠使用**同一套 `<details>` / `<summary>` 标签**：
 
+![折叠前后对比：冗长的命令输出收进一个折叠单元，正文更紧凑、主线更清楚](docs/before-after.zh.png)
+
 - **正文折叠**：在笔记正文里写 `<details>`、`<summary>标题</summary>` 和 `</details>`。不需要在每行前面加 `>`，也不占用代码围栏语法；里面可以正常写列表、表格、公式、图片和普通代码块。
 - **代码块内局部折叠**：在普通围栏代码块中写同一组标签，只包住需要隐藏的代码行；代码块其它部分仍然一直显示，不会把整个代码块变成一个折叠单元。阅读视图和 Live Preview 都支持。
-- **自动补全折叠框架**：在源码模式或 Live Preview 中，一行只写到 `<details>` 或 `<details open>` 时，插件会补上 `<summary></summary>`、正文空行和 `</details>`，并把光标放进 `<summary>`。同名的补全命令也可以从命令面板执行，或绑定为快捷键。
+- **自动补全折叠框架**：在源码模式或 Live Preview 中，一行只写到 `<details>` 或 `<details open>` 时，插件会补上 `<summary></summary>`、正文空行和 `</details>`，并把光标放进 `<summary>`。命令默认快捷键：macOS 为 ⌘H，Windows/Linux 为 Ctrl+H。
 
 ![只折叠代码块中间长输出的效果](docs/demo-code-fold.png)
 
@@ -50,13 +52,15 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.20 改进：** 在源码模式和 Live Preview 中，一行只写 `<details>` 或 `<details open>` 时会自动补全 `<summary></summary>`、正文空行和 `</details>`，光标直接定位在 `<summary>` 内。补全会保留缩进和属性，在围栏代码块内同样有效，也可以在设置里关闭。
 
+> **v0.5.22 改进：** 为“补全折叠框架”增加默认快捷键 ⌘H（Windows/Linux 为 Ctrl+H），为“将选中内容包进折叠块”增加默认快捷键 ⇧⌘H（Windows/Linux 为 Ctrl+Shift+H），并在设置页和中英文文档中说明如何解决快捷键冲突。新增中英文折叠前后对比图、GitHub Bug 反馈表单与功能建议表单，设置页也加入了“帮助与反馈”入口。
+
 > **v0.5.21 改进：** 新增 **补全折叠框架** 命令，可在命令面板执行，也可在 Obsidian 自带的 **设置 → 快捷键** 中分配快捷键；关闭自动补全后命令仍然可用。中英文文档补充了快捷键设置方式和命令行为。
 
 ## 安装
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.21.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.22.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -66,7 +70,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.21.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.22.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -76,9 +80,9 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 3. 重新启动 Obsidian，打开 **设置 → 第三方插件 / Community plugins**，关闭受限模式并启用 **Foldable Content**。
 
-在社区目录上架后，也可以直接在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装。上架前请使用上面的压缩包安装。
+Foldable Content 已在 [Obsidian 社区目录](https://community.obsidian.md/plugins/foldable-content) 上架。可以在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装，或打开目录页点击 **Install**。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.21 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.22 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -120,7 +124,18 @@ systemctl cat demo-api
 
 补全会保留当前行的缩进和 `open` 等属性，在围栏代码块内同样有效；行内普通文字里的 `<details>` 或已经闭合的标签不会触发。可在 **设置 → Foldable Content → 自动补全折叠框架** 中关闭；这只会关闭自动触发，不会禁用补全命令。
 
-**快捷键：** 打开 **设置 → 快捷键**，搜索 **Foldable Content**，点击 **补全折叠框架** 或 **将选中内容包进折叠块** 右侧的 `+`，再按下想用的组合键。两个命令默认都没有绑定快捷键；绑定由 Obsidian 保存，跟随本机设置。关闭自动补全后，仍可执行 **补全折叠框架** 命令：光标位于独立的 `<details>` / `<details open>` 行时原地补全；有选区时用空框架替换选区；没有选区时在光标处插入空框架（空行会保留当前缩进）。
+### 快捷键
+
+两个编辑器命令带有默认快捷键：
+
+| 操作 | macOS | Windows / Linux |
+| --- | --- | --- |
+| Foldable Content: 补全折叠框架 | ⌘H | Ctrl+H |
+| Foldable Content: 将选中内容包进折叠块 | ⇧⌘H | Ctrl+Shift+H |
+
+想改成别的组合键或清除默认值，打开 **设置 → 快捷键**，搜索 **Foldable Content**，点击命令右侧的 `+` 后按下新的组合键即可。绑定由 Obsidian 保存在本机；你为这两个命令自定义的快捷键会优先于插件默认值。
+
+默认值可能与系统快捷键或其他插件冲突：macOS 的 ⌘H 通常会隐藏应用，很多编辑器里 Ctrl+H 是查找和替换。如果快捷键没有按预期触发，请仍在同一个“快捷键”页面重新绑定。关闭自动补全后，仍可执行 **补全折叠框架** 命令：光标位于独立的 `<details>` / `<details open>` 行时原地补全；有选区时用空框架替换选区；没有选区时在光标处插入空框架（空行会保留当前缩进）。
 
 展开后的样子（演示仓库里的“完整的检查记录”）：
 
@@ -211,10 +226,10 @@ $ echo $?
 
 - 在阅读视图中，代码块右上角的复制按钮复制的是**移除 `<details>`、`<summary>`、`</details>` 标签后的完整代码**，不是当前可见的片段。
 - 在 Live Preview 中，折叠状态的折叠栏右侧复制按钮只复制**被折叠的代码行**（不含标签或 `<summary>` 行）；展开后这个按钮隐藏，让代码区保持连续。折叠和复制都不会改动笔记源码。
-- 命令面板里有 **Foldable Content: 将选中内容包进折叠块**。选中一段 Markdown 再执行，它会保留选区原有的 Markdown，并用 `<details>` / `<summary>` / `</details>` 包起来；**不会给每一行添加 `>`，也不会把正文放进代码围栏**。没有选区时会插入带占位文字的折叠块；默认是折叠还是展开，由上面的“默认展开折叠内容”设置决定。
-- 命令面板里还有 **Foldable Content: 补全折叠框架**。光标位于独立的 `<details>` / `<details open>` 行时原地补全；有选区时用空框架替换选区；没有选区时在光标处插入空框架。关闭自动补全后仍然可用。
+- 命令面板里有 **Foldable Content: 将选中内容包进折叠块**（默认快捷键：macOS ⇧⌘H，Windows/Linux Ctrl+Shift+H）。选中一段 Markdown 再执行，它会保留选区原有的 Markdown，并用 `<details>` / `<summary>` / `</details>` 包起来；**不会给每一行添加 `>`，也不会把正文放进代码围栏**。没有选区时会插入带占位文字的折叠块；默认是折叠还是展开，由上面的“默认展开折叠内容”设置决定。
+- 命令面板里还有 **Foldable Content: 补全折叠框架**（默认快捷键：macOS ⌘H，Windows/Linux Ctrl+H）。光标位于独立的 `<details>` / `<details open>` 行时原地补全；有选区时用空框架替换选区；没有选区时在光标处插入空框架。关闭自动补全后仍然可用。
 - 正文折叠的手动展开状态不会写入源码；切换视图或重新渲染后会回到源码中的 `open` 属性或“默认展开折叠内容”设置决定的状态。只有代码块内的折叠状态会在本次会话中记住。
-- 命令默认没有绑定快捷键；可在 **设置 → 快捷键** 中搜索 **Foldable Content** 并给任一命令绑定快捷键；命令名称会跟随 Obsidian 界面语言。
+- 可在 **设置 → 快捷键** 搜索 **Foldable Content** 重新绑定或清除默认快捷键；命令名称会跟随 Obsidian 界面语言；冲突说明见上面的[快捷键](#快捷键)一节。
 
 ## 演示仓库
 
@@ -226,6 +241,15 @@ $ echo $?
 - 默认展开的正文折叠（`<details open>`）写作建议，展示 Markdown 排版。
 
 `npm run package` 会把最新的插件构建复制进演示仓库，并重新生成 `release/` 下的两个压缩包。
+
+## 反馈与问题
+
+- 发新问题前，先搜索 [已有 Issues](https://github.com/y-Adrian/foldable-content/issues)。
+- 遇到可复现的 Bug，请使用 [问题反馈表单](https://github.com/y-Adrian/foldable-content/issues/new?template=bug_report.yml)。表单会询问插件版本、Obsidian 版本、操作系统、复现步骤、最小笔记片段和视图模式。
+- 有新功能或写作流程上的建议，请使用 [功能建议表单](https://github.com/y-Adrian/foldable-content/issues/new?template=feature_request.yml)。
+- 如果是渲染问题，请尽量附上截图、主题和行号类插件信息，以及开发者工具（**查看 → 切换开发者工具 / View → Toggle Developer Tools**）里相关的红色报错。请勿粘贴私人笔记、凭据或访问令牌。
+
+插件设置页的 **帮助与反馈** 也提供了相同的问题反馈、功能建议和 Issues 链接。
 
 ## 已知限制与说明
 
@@ -264,6 +288,7 @@ styles.css           折叠样式（阅读视图、Live Preview）
 tests/core.test.ts   单元测试
 examples/demo-vault  可直接打开的示例仓库
 scripts/package.mjs  无第三方依赖的 zip 打包脚本
+scripts/make-comparison.mjs  生成中英文折叠前后对比图的 SVG 源文件
 docs/                README 截图
 RELEASING.md         发布到 GitHub 与 Obsidian 社区目录的清单
 ```

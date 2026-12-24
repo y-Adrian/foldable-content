@@ -187,6 +187,10 @@ export default class FoldableDetailsPlugin extends Plugin {
     this.addCommand({
       id: "wrap-selection-in-fold",
       name: t("将选中内容包进折叠块", "Wrap selection in a fold block"),
+      // Obsidian's Mod is Command on macOS and Ctrl on Windows/Linux. A
+      // custom binding in Settings -> Hotkeys always takes precedence over
+      // these defaults.
+      hotkeys: [{ modifiers: ["Mod", "Shift"], key: "h" }],
       editorCallback: (editor) => {
         const selection = editor.getSelection();
         const snippet = buildFoldSnippet(selection, defaultTitle("fold"), {
@@ -200,6 +204,7 @@ export default class FoldableDetailsPlugin extends Plugin {
     this.addCommand({
       id: "complete-fold-skeleton",
       name: t("补全折叠框架", "Complete the fold skeleton"),
+      hotkeys: [{ modifiers: ["Mod"], key: "h" }],
       editorCallback: (editor) => {
         const cursor = editor.getCursor();
         const line = editor.getLine(cursor.line);

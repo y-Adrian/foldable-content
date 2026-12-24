@@ -1,0 +1,49 @@
+name: Feature request / 功能建议
+description: Suggest an improvement to Foldable Content.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Foldable Content. English or 中文 are both welcome.
+
+        A concrete tutorial example is the most useful way to describe a folding workflow. See the [usage guide](https://github.com/y-Adrian/foldable-content#usage) for what is already supported.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe your writing workflow and where it is currently awkward.
+      placeholder: "Example: I paste long command output into a tutorial and want readers to reveal only the part they need."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How would you like this to work? Include a short Markdown example if the idea changes the syntax or editor behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: What are you using today, or what other approaches have you considered?
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add screenshots, links, or details about your Obsidian version, theme, or other plugins.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and the README for an existing solution.
+          required: true
+        - label: I removed private information from any examples.
+          required: true

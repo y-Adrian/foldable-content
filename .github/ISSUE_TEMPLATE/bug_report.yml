@@ -1,0 +1,124 @@
+name: Bug report / 问题反馈
+description: Report a reproducible problem with Foldable Content.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. English or 中文 are both welcome.
+
+        **Do not paste private notes, credentials, or access tokens.** A reduced example is much more useful than a full note.
+
+        Before submitting, please try the troubleshooting steps in the [usage guide](https://github.com/y-Adrian/foldable-content#usage). If you can, check the developer console with **View → Toggle Developer Tools** for red error messages.
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Foldable Content version
+      description: Shown in Settings → Community plugins, and in the plugin settings heading.
+      placeholder: "0.5.22"
+    validations:
+      required: true
+  - type: input
+    id: obsidian-version
+    attributes:
+      label: Obsidian version
+      description: Shown in Settings → General or in the window title.
+      placeholder: "1.16.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: operating-system
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install-source
+    attributes:
+      label: How did you install the plugin?
+      options:
+        - Community plugin directory
+        - Manual install
+        - Demo vault
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen instead.
+      placeholder: "Example: after expanding a code-block fold in Live Preview, the line numbers are no longer aligned."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest sequence of actions that shows the problem.
+      placeholder: |
+        1. Create a note containing the snippet below.
+        2. Switch to Live Preview.
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: minimal-note
+    attributes:
+      label: Minimal note snippet
+      description: Paste the source of a note that shows the problem. Please remove private content.
+      render: markdown
+      placeholder: |
+        <details>
+        <summary>Example</summary>
+
+        Markdown content
+
+        </details>
+
+        ```bash
+        echo before
+        <details>
+        <summary>Output</summary>
+        hidden line
+        </details>
+        echo after
+        ```
+    validations:
+      required: true
+  - type: dropdown
+    id: view-mode
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - Reading view
+        - Live Preview
+        - Source mode
+        - Plugin settings
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Screenshots, logs, or other context
+      description: Drag screenshots here. For a rendering issue, include the theme, line-number plugins, and any red developer-console messages.
+      placeholder: "Optional, but very helpful."
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and tried the latest release.
+          required: true
+        - label: I removed private information from the examples and logs above.
+          required: true
