@@ -637,6 +637,157 @@ export function scanProseFolds(
   return blocks;
 }
 
+/**
+ * A contiguous Markdown container (blockquote/Callout or list block) that
+ * contains at least one prose fold.
+ *
+ * Obsidian's Live Preview parses quoted Markdown as a rendered embed and list
+ * items as line-based editor content. Raw `<details>` tags inside either do not
+ * turn into reliably working folds, so the whole container is rendered again
+ * as one Markdown unit in Live Preview.
+ */
+export interface ScannedMarkdownContainer {
+  /** Zero-based index of the first line of the container. */
+  startLine: number;
+  /** Zero-based index of the last line of the container. */
+  endLine: number;
+  /** Original Markdown source, including any container prefixes. */
+  source: string;
+}
+
+const QUOTED_LINE = /^ {0,3}>/;
+const QUOTED_LINE_PREFIX = /^(?: {0,3}> ?)+/;
+
+/**
+ * Find contiguous blockquote/Callout regions containing at least one prose
+ * fold. Nested quote depths are understood for detection; the exact source
+ * (with prefixes) is kept for `MarkdownRenderer`.
+ */
+export function scanQuotedProseBlocks(
+  documentText: string,
+  defaultTitle: string = DEFAULT_TITLES.fold,
+): ScannedMarkdownContainer[] {
+  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
+  const { masked, inFence } = maskIgnoredMarkdown(lines);
+  const blocks: ScannedMarkdownContainer[] = [];
+  let cursor = 0;
+
+  while (cursor < lines.length) {
+    if (inFence.has(cursor) || !QUOTED_LINE.test(masked[cursor] ?? "")) {
+      cursor += 1;
+      continue;
+    }
+
+    const startLine = cursor;
+    const unwrapped: string[] = [];
+    while (
+      cursor < lines.length &&
+      !inFence.has(cursor) &&
+      QUOTED_LINE.test(masked[cursor] ?? "")
+    ) {
+      unwrapped.push(
+        (masked[cursor] ?? "").replace(QUOTED_LINE_PREFIX, ""),
+      );
+      cursor += 1;
+    }
+
+    // `scanProseFolds` requires whole-line tags, so quoted `<details>` lines
+    // work here after removing the quote marker (or nested quote markers).
+    if (
+      scanProseFolds(unwrapped.join("\n"), defaultTitle).length === 0
+    ) {
+      continue;
+    }
+    blocks.push({
+      startLine,
+      endLine: cursor - 1,
+      source: lines.slice(startLine, cursor).join("\n"),
+    });
+  }
+
+  return blocks;
+}
+
+/**
+ * Find lists containing a prose fold. The whole list item/block is rendered
+ * through MarkdownRenderer so that its list marker, numbering, indentation,
+ * and nested Markdown survive in Live Preview.
+ */
+export function scanListProseBlocks(
+  documentText: string,
+  defaultTitle: string = DEFAULT_TITLES.fold,
+): ScannedMarkdownContainer[] {
+  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
+  const { masked } = maskIgnoredMarkdown(lines);
+  const listItem = /^ {0,3}(?:[-+*]|\d+[.)])[ \t]+/;
+  const indented = /^[ \t]+/;
+  const blocks = new Map<string, ScannedMarkdownContainer>();
+
+  for (const fold of scanProseFolds(documentText, defaultTitle)) {
+    if (!indented.test(lines[fold.openLine] ?? "")) continue;
+
+    // Walk out to the list item that owns the indented fold. Blank lines and
+    // other indented lines are continuations; a top-level non-list line means
+    // this was an indented code/quote construct rather than a list fold.
+    let start = -1;
+    for (let line = fold.openLine - 1; line >= 0; line -= 1) {
+      const text = masked[line] ?? "";
+      if (text.trim() === "" || indented.test(text)) continue;
+      if (listItem.test(text)) start = line;
+      break;
+    }
+    if (start < 0) continue;
+
+    // Include all following items and continuations, but not trailing blank
+    // lines after the last item.
+    let end = fold.closeLine;
+    for (let line = fold.closeLine + 1; line < lines.length; line += 1) {
+      const text = masked[line] ?? "";
+      if (
+        text.trim() === "" ||
+        indented.test(text) ||
+        listItem.test(text)
+      ) {
+        end = line;
+        continue;
+      }
+      break;
+    }
+    while (end > fold.closeLine && (masked[end] ?? "").trim() === "") {
+      end -= 1;
+    }
+
+    const key = `${start}:${end}`;
+    if (!blocks.has(key)) {
+      blocks.set(key, {
+        startLine: start,
+        endLine: end,
+        source: lines.slice(start, end + 1).join("\n"),
+      });
+    }
+  }
+
+  const merged: ScannedMarkdownContainer[] = [];
+  for (const block of [...blocks.values()].sort(
+    (a, b) => a.startLine - b.startLine,
+  )) {
+    const previous = merged[merged.length - 1];
+    if (previous && block.startLine <= previous.endLine) {
+      // Two folds can belong to the same list (or to two lists that our
+      // forward scan joined across their separating blank line). Keep one
+      // container so the editor never receives overlapping replacements.
+      previous.endLine = Math.max(previous.endLine, block.endLine);
+      previous.source = lines
+        .slice(previous.startLine, previous.endLine + 1)
+        .join("\n");
+    } else {
+      merged.push(block);
+    }
+  }
+
+  return merged;
+}
+
 function summaryTitle(value: string, fallback: string): string {
   // A summary is HTML text, so escape the three characters that could be read
   // as markup. Whitespace and newlines are collapsed into a single line.

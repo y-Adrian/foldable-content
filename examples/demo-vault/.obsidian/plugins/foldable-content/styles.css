@@ -77,6 +77,57 @@ details.fd-prose > .fd-prose-content > :last-child {
   margin-bottom: 0;
 }
 
+/* Live Preview renders quotes/Callouts as embeds and lists as line-based
+   Markdown, neither of which accepts the raw fold tags consistently. Unless
+   the cursor is inside one, the whole container (quotes, Callouts, and lists
+   containing folds) is drawn from MarkdownRenderer; leave room for a small
+   edit-source control. */
+.fd-lp-container {
+  position: relative;
+}
+
+.fd-lp-container-rendered {
+  white-space: normal;
+}
+
+.fd-lp-container-edit {
+  align-items: center;
+  background: var(--background-secondary);
+  border: 0;
+  border-radius: var(--radius-s, 4px);
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 24px;
+  justify-content: center;
+  opacity: 0;
+  padding: 0;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 24px;
+  z-index: 2;
+}
+
+.fd-lp-container:hover > .fd-lp-container-edit,
+.fd-lp-container:focus-within > .fd-lp-container-edit,
+.fd-lp-container-edit:focus-visible {
+  opacity: 0.85;
+}
+
+.fd-lp-container-edit:hover,
+.fd-lp-container-edit:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  opacity: 1;
+}
+
+.fd-lp-container-edit svg {
+  height: 15px;
+  width: 15px;
+}
+
 .fd-code-block {
   --fd-code-border: var(--background-modifier-border);
   --fd-fold-frame: var(--interactive-accent);

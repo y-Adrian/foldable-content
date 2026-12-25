@@ -27,10 +27,13 @@ import {
   formatMeta,
   makeCodeFoldKey,
   scanFencedCodeBlocks,
+  scanListProseBlocks,
   scanProseFolds,
+  scanQuotedProseBlocks,
   summaryTitleRange,
   type ScannedCodeBlock,
   type ScannedCodeFold,
+  type ScannedMarkdownContainer,
   type ScannedProseFold,
 } from "./core";
 import {
@@ -107,8 +110,8 @@ function syncFoldWidths(view: EditorView): void {
     } else {
       fold.style.removeProperty("width");
     }
-
   }
+
 }
 
 /**
@@ -182,6 +185,86 @@ class LivePreviewProseWidget extends WidgetType {
       ).catch(() => undefined);
     }
     return details;
+  }
+
+  override destroy(dom: HTMLElement): void {
+    const component = renderedProseComponents.get(dom);
+    if (!component) return;
+    renderedProseComponents.delete(dom);
+    component.unload();
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/**
+ * A blockquote or Callout containing a prose fold. Obsidian's Live Preview
+ * renders quoted Markdown as a separate embed, which does not accept raw
+ * `<details>` markup inside the embed. Render the whole quoted region with
+ * MarkdownRenderer instead, exactly as an embedded note would be rendered.
+ */
+class LivePreviewContainerWidget extends WidgetType {
+  constructor(
+    private readonly host: LivePreviewHost,
+    private readonly sourcePath: string,
+    private readonly block: ScannedMarkdownContainer,
+  ) {
+    super();
+  }
+
+  override eq(other: WidgetType): boolean {
+    return (
+      other instanceof LivePreviewContainerWidget &&
+      other.host === this.host &&
+      other.sourcePath === this.sourcePath &&
+      other.block.startLine === this.block.startLine &&
+      other.block.endLine === this.block.endLine &&
+      other.block.source === this.block.source
+    );
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const root = createDiv({ cls: "fd-lp-container" });
+    const content = root.createDiv({
+      cls: "fd-lp-container-rendered markdown-rendered",
+    });
+    const component = new Component();
+    renderedProseComponents.set(root, component);
+    component.load();
+    void MarkdownRenderer.render(
+      this.host.app,
+      this.block.source,
+      content,
+      this.sourcePath,
+      component,
+    ).catch(() => undefined);
+
+    const edit = root.createEl("button", {
+      cls: "fd-lp-container-edit clickable-icon",
+      attr: {
+        type: "button",
+        "aria-label": dynamicText().editFold,
+        "data-tooltip-position": "left",
+      },
+    });
+    setIcon(edit, "pencil");
+    edit.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const line = view.state.doc.line(this.block.startLine + 1);
+      view.dispatch({
+        selection: { anchor: line.from },
+        scrollIntoView: true,
+      });
+      view.focus();
+    });
+    edit.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+    });
+
+    return root;
   }
 
   override destroy(dom: HTMLElement): void {
@@ -681,12 +764,22 @@ export class LivePreviewController {
     const documentText = state.doc.toString();
     let blocks: ScannedCodeBlock[];
     let proseFolds: ScannedProseFold[];
+    let quotedProseBlocks: ScannedMarkdownContainer[];
+    let listProseBlocks: ScannedMarkdownContainer[];
     try {
       blocks = scanFencedCodeBlocks(
         documentText,
         defaultTitle("fold-code"),
       );
       proseFolds = scanProseFolds(documentText, defaultTitle("fold"));
+      quotedProseBlocks = scanQuotedProseBlocks(
+        documentText,
+        defaultTitle("fold"),
+      );
+      listProseBlocks = scanListProseBlocks(
+        documentText,
+        defaultTitle("fold"),
+      );
     } catch {
       return Decoration.none;
     }
@@ -695,9 +788,52 @@ export class LivePreviewController {
     const settings = this.host.settings;
     const language = getUiLanguage();
 
-    // scanProseFolds treats an opener inside a pending fold as body text, so
-    // every fold it returns is already top-level.
+    // Quote/Callout and list containers are rendered from source through
+    // MarkdownRenderer. This keeps the outer container (including its list
+    // marker or Callout styling) around the folds inside it.
+    const containers = new Map<string, ScannedMarkdownContainer>();
+    for (const container of [...quotedProseBlocks, ...listProseBlocks]) {
+      containers.set(`${container.startLine}:${container.endLine}`, container);
+    }
+    const containerBlocks = [...containers.values()];
+
+    for (const container of containerBlocks) {
+      const touched = state.selection.ranges.some((range) => {
+        const fromLine = state.doc.lineAt(range.from).number - 1;
+        const toLine = state.doc.lineAt(range.to).number - 1;
+        return (
+          fromLine <= container.endLine && toLine >= container.startLine
+        );
+      });
+      if (touched) continue;
+
+      ranges.push(
+        Decoration.replace({
+          widget: new LivePreviewContainerWidget(
+            this.host,
+            sourcePath,
+            container,
+          ),
+          block: true,
+        }).range(
+          state.doc.line(container.startLine + 1).from,
+          state.doc.line(container.endLine + 1).to,
+        ),
+      );
+    }
+
     for (const prose of proseFolds) {
+      if (
+        containerBlocks.some(
+          (container) =>
+            prose.openLine >= container.startLine &&
+            prose.closeLine <= container.endLine,
+        )
+      ) {
+        // A fold inside a container is rendered by the container widget's
+        // MarkdownRenderer, not as a second overlapping block replacement.
+        continue;
+      }
       const touched = state.selection.ranges.some((range) => {
         const fromLine = state.doc.lineAt(range.from).number - 1;
         const toLine = state.doc.lineAt(range.to).number - 1;
@@ -723,6 +859,17 @@ export class LivePreviewController {
 
     for (const block of blocks) {
       if (block.folds.length === 0) continue;
+      if (
+        containerBlocks.some(
+          (container) =>
+            block.openLine >= container.startLine &&
+            block.closeLine <= container.endLine,
+        )
+      ) {
+        // Code folds inside the rendered container are handled by its
+        // MarkdownRenderer as well; don't add overlapping replacements.
+        continue;
+      }
       if (
         proseFolds.some(
           (prose) =>

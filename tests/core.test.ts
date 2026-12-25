@@ -13,7 +13,9 @@ import {
   parseCodeBlock,
   parseDetailsOpening,
   scanFencedCodeBlocks,
+  scanListProseBlocks,
   scanProseFolds,
+  scanQuotedProseBlocks,
   skeletonCursorPosition,
   summaryTitleRange,
 } from "../src/core";
@@ -693,6 +695,148 @@ describe("scanProseFolds", () => {
         body: "visible",
       },
     ]);
+  });
+});
+
+describe("scanQuotedProseBlocks", () => {
+  it("returns the whole blockquote, including prefixes, when it contains a fold", () => {
+    const lines = [
+      "Before.",
+      "",
+      "> Quote lead",
+      ">",
+      "> <details open>",
+      "> <summary>Quote fold</summary>",
+      ">",
+      "> Inside **bold**.",
+      "> </details>",
+      ">",
+      "> Quote tail.",
+      "",
+      "After.",
+    ];
+    expect(scanQuotedProseBlocks(lines.join("\n"))).toEqual([
+      {
+        startLine: 2,
+        endLine: 10,
+        source: lines.slice(2, 11).join("\n"),
+      },
+    ]);
+  });
+
+  it("finds folds in a Callout, in a list, and at a nested quote depth", () => {
+    const callout = [
+      "> [!note] Callout",
+      "> - lead",
+      ">   <details open>",
+      ">   <summary>List fold</summary>",
+      ">   inside",
+      ">   </details>",
+      "> - tail",
+    ].join("\n");
+    expect(scanQuotedProseBlocks(callout)).toHaveLength(1);
+
+    const nestedQuote = [
+      ">> <details>",
+      ">> <summary>Nested quote fold</summary>",
+      ">> inside",
+      ">> </details>",
+    ].join("\n");
+    expect(scanQuotedProseBlocks(nestedQuote)).toEqual([
+      {
+        startLine: 0,
+        endLine: 3,
+        source: nestedQuote,
+      },
+    ]);
+  });
+
+  it("ignores ordinary quotes and quote-like code samples", () => {
+    const doc = [
+      "```md",
+      "> <details>",
+      "> <summary>fenced sample</summary>",
+      "> </details>",
+      "```",
+      "",
+      "> ordinary quote",
+      "",
+      "> <details>",
+      "> <summary>real</summary>",
+      "> body",
+      "> </details>",
+    ].join("\n");
+    expect(scanQuotedProseBlocks(doc)).toEqual([
+      {
+        startLine: 8,
+        endLine: 11,
+        source: doc.split("\n").slice(8, 12).join("\n"),
+      },
+    ]);
+  });
+});
+
+describe("scanListProseBlocks", () => {
+  it("returns the whole list block containing an indented fold", () => {
+    const lines = [
+      "Intro.",
+      "",
+      "- List lead",
+      "  <details open>",
+      "  <summary>List fold</summary>",
+      "",
+      "  inside **bold**",
+      "  </details>",
+      "- List tail",
+      "",
+      "After.",
+    ];
+    expect(scanListProseBlocks(lines.join("\n"))).toEqual([
+      {
+        startLine: 2,
+        endLine: 8,
+        source: lines.slice(2, 9).join("\n"),
+      },
+    ]);
+  });
+
+  it("merges multiple folds in one list into a single non-overlapping block", () => {
+    const lines = [
+      "- List lead",
+      "  <details>",
+      "  <summary>First</summary>",
+      "  one",
+      "  </details>",
+      "- Second lead",
+      "  <details>",
+      "  <summary>Second</summary>",
+      "  two",
+      "  </details>",
+      "- List tail",
+    ];
+    const blocks = scanListProseBlocks(lines.join("\n"));
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).toMatchObject({ startLine: 0, endLine: 10 });
+    expect(blocks[0]?.source).toBe(lines.join("\n"));
+  });
+
+  it("does not treat indented code or ordinary indented paragraphs as lists", () => {
+    const code = [
+      "    <details>",
+      "    <summary>Indented code</summary>",
+      "    not a fold",
+      "    </details>",
+    ].join("\n");
+    const paragraph = [
+      "Paragraph.",
+      "  <details>",
+      "  <summary>Indented paragraph</summary>",
+      "  body",
+      "  </details>",
+    ].join("\n");
+    expect(scanProseFolds(paragraph)).toHaveLength(1);
+    expect(scanListProseBlocks(code)).toEqual([]);
+    expect(scanListProseBlocks(paragraph)).toEqual([]);
   });
 });
 

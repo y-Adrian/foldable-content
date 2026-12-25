@@ -321,7 +321,7 @@ export default class FoldableDetailsPlugin extends Plugin {
     // MarkdownRenderer calls this postprocessor again for HTML rendered inside
     // our own prose widgets. Those elements have no reading-view section
     // geometry, so do not attach another reader state to them.
-    if (el.closest(".fd-prose-content, .fd-lp-prose")) return;
+    if (el.closest(".fd-prose-content, .fd-lp-prose, .fd-lp-container")) return;
 
     let text: string | undefined;
     try {

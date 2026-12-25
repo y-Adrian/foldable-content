@@ -1,6 +1,6 @@
 {
   "name": "obsidian-foldable-content",
-  "version": "0.5.23",
+  "version": "0.5.24",
   "private": true,
   "description": "Foldable, expandable details blocks for Obsidian Markdown and code output.",
   "main": "main.js",
