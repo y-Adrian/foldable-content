@@ -172,6 +172,16 @@ export default class FoldableDetailsPlugin extends Plugin {
         this.scheduleReadingFoldOverlayRefresh();
       }),
     );
+    // Opening another note in the same Reading leaf reuses its sizer without
+    // necessarily invoking top-level postprocessors again. Rebuild that view
+    // so folds from the previous note cannot be applied to the new content.
+    this.registerEvent(
+      this.app.workspace.on("file-open", () => {
+        this.scheduleStateSync();
+        this.scheduleReadingViewRefresh();
+        this.scheduleReadingFoldOverlayRefresh();
+      }),
+    );
 
     // Enabling a community plugin does not re-render a preview that is already
     // on screen. Once the workspace is ready, render mounted reading views
@@ -675,9 +685,30 @@ export default class FoldableDetailsPlugin extends Plugin {
       } catch {
         return;
       }
-      if (scanProseFolds(text, defaultTitle("fold")).length === 0) return;
       const preview = view.containerEl.querySelector(".markdown-preview-view");
-      if (!preview || preview.querySelector("details.fd-prose")) return;
+      if (!preview) return;
+
+      const sizer = preview.querySelector<HTMLElement>(
+        ".markdown-preview-sizer",
+      );
+      const state = sizer ? this.readingFoldStates.get(sizer) : undefined;
+      if (
+        sizer &&
+        state &&
+        view.file &&
+        state.ctx.sourcePath !== view.file.path
+      ) {
+        if (state.timer !== null) window.clearTimeout(state.timer);
+        state.observer.disconnect();
+        this.readingFoldStates.delete(sizer);
+        this.readingViewRefreshAttempts.delete(view);
+        view.previewMode.rerender(true);
+        rerendered = true;
+        return;
+      }
+
+      if (scanProseFolds(text, defaultTitle("fold")).length === 0) return;
+      if (preview.querySelector("details.fd-prose")) return;
       const attempts = this.readingViewRefreshAttempts.get(view) ?? 0;
       if (attempts >= 3) return;
       this.readingViewRefreshAttempts.set(view, attempts + 1);

@@ -52,6 +52,8 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 > **v0.5.20 改进：** 在源码模式和 Live Preview 中，一行只写 `<details>` 或 `<details open>` 时会自动补全 `<summary></summary>`、正文空行和 `</details>`，光标直接定位在 `<summary>` 内。补全会保留缩进和属性，在围栏代码块内同样有效，也可以在设置里关闭。
 
+> **v0.5.23 修复：** 修复 HTML 注释和四个空格缩进的正文代码行里的 `<details>` 被误判为正文折叠的问题，并修复在阅读视图切换笔记时旧折叠状态串入新笔记的问题。文档新增了当前支持范围，明确块引用、提示框、列表和嵌套折叠的支持程度。
+
 > **v0.5.22 改进：** 为“补全折叠框架”增加默认快捷键 ⌘H（Windows/Linux 为 Ctrl+H），为“将选中内容包进折叠块”增加默认快捷键 ⇧⌘H（Windows/Linux 为 Ctrl+Shift+H），并在设置页和中英文文档中说明如何解决快捷键冲突。新增中英文折叠前后对比图、GitHub Bug 反馈表单与功能建议表单，设置页也加入了“帮助与反馈”入口。
 
 > **v0.5.21 改进：** 新增 **补全折叠框架** 命令，可在命令面板执行，也可在 Obsidian 自带的 **设置 → 快捷键** 中分配快捷键；关闭自动补全后命令仍然可用。中英文文档补充了快捷键设置方式和命令行为。
@@ -60,7 +62,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.22.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.5.23.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -70,7 +72,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.5.22.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.5.23.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -82,7 +84,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 Foldable Content 已在 [Obsidian 社区目录](https://community.obsidian.md/plugins/foldable-content) 上架。可以在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装，或打开目录页点击 **Install**。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.22 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.23 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
 
 ## 用法
 
@@ -251,9 +253,33 @@ $ echo $?
 
 插件设置页的 **帮助与反馈** 也提供了相同的问题反馈、功能建议和 Issues 链接。
 
+## 当前支持范围
+
+下表记录 **v0.5.23 在 Obsidian 1.16.2 上实际检查过**的组合。“支持”指支持插件的交互式折叠；其他组合可能仍能渲染，但不属于本次验证的范围。
+
+| 放置位置 | 阅读视图 | Live Preview |
+| --- | --- | --- |
+| 顶层正文 `<details>` | 支持 | 支持 |
+| 正文折叠内的普通 Markdown（标题、段落、强调、链接、高亮、公式、列表、任务、表格、引用、Callout、图片、围栏代码块） | 支持 | 支持 |
+| 顶层围栏代码块中的代码块折叠标记 | 支持 | 支持 |
+| 顶层正文折叠内的围栏代码块中的折叠标记 | 支持 | 支持 |
+| 块引用或 Callout 中的正文 `<details>` | 仅 Obsidian 原生 `<details>`；没有插件边框和按钮 | 不支持；可能露出原始标签 |
+| 列表项中的正文 `<details>` | 仅 Obsidian 原生 `<details>`；没有插件边框和按钮 | 部分支持：能收起/展开，但列表标记会丢失 |
+| 块引用或 Callout 中的代码块折叠 | 支持 | 块引用：不支持；Callout：支持 |
+| 列表项中的代码块折叠 | 支持 | 支持 |
+| 折叠里再嵌套 `<details>` | 不支持 | 不支持 |
+
+说明：
+
+- **仅 Obsidian 原生 `<details>`** 表示仍可点击展开/收起，但不会应用插件的强调边框、复制/折叠按钮和折叠状态管理。
+- HTML 注释中的折叠标签，以及用四个空格缩进的正文代码行里的标签会被忽略。需要折叠代码时请使用围栏代码块，这样两个视图的行为才一致。
+- `<summary>` 按纯文本显示，不解析其中的 HTML 标签。
+- 请尽量把正文折叠放在顶层。写在块引用、Callout 或列表项里的折叠不属于稳定支持范围，可能在后续版本继续处理。
+
 ## 已知限制与说明
 
 - **折叠区域不嵌套。** 正文与代码块都只识别成对的最外层标签；折叠区域里的另一对标签会被当作普通内容，未配对的标签保留原样。
+- **折叠的容器支持并不完整。** 详见上方的[当前支持范围](#当前支持范围)：阅读视图对块引用、Callout 和列表中的折叠会退回 Obsidian 原生 `<details>`，而 Live Preview 目前无法可靠渲染块引用或 Callout 中的正文折叠。
 - **Live Preview 中的正文折叠由插件按源码行范围渲染。** 插件把 Markdown 正文渲染进可折叠的 DOM；在 Live Preview 中它是可点击的渲染单元，因此要编辑正文内容请使用源码模式。把光标定位进该块行范围时，Live Preview 会暂时显示原始源码。
 - 阅读视图和 Live Preview 的代码块内折叠分别由 Markdown 后处理器和 CodeMirror 扩展处理；代码块内嵌在正文折叠区域中时也能局部折叠。若使用会自定义编辑器或渲染流程的第三方插件，兼容性不保证。
 - 代码块内的手动展开/折叠状态只保留在本次 Obsidian 会话中，不写入笔记源码或设置文件；重启后回到源码标记与默认设置决定的状态。正文折叠的手动状态不会被插件保存，重新渲染后回到渲染时的初始状态。
@@ -267,7 +293,7 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 45 项单元测试
+npm test             # 48 项单元测试
 npm run check        # TypeScript 类型检查
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）

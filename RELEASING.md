@@ -1,6 +1,6 @@
 # 发布清单
 
-本文记录把 **Foldable Content** 发布到 GitHub 和 Obsidian 社区目录的步骤。以 v0.5.22 为当前发布版本，仓库地址为 [y-Adrian/foldable-content](https://github.com/y-Adrian/foldable-content)。
+本文记录把 **Foldable Content** 发布到 GitHub 和 Obsidian 社区目录的步骤。以 v0.5.23 为当前发布版本，仓库地址为 [y-Adrian/foldable-content](https://github.com/y-Adrian/foldable-content)。
 
 ## 1. 发布前检查
 
@@ -39,15 +39,15 @@ Obsidian 在安装时只认 GitHub Release 里的独立文件附件，仅有一�
 ZIP 安装包可以同时作为方便手动安装的附加资产。使用 GitHub CLI：
 
 ```bash
-gh release create 0.5.22 \
+gh release create 0.5.23 \
   main.js manifest.json styles.css \
-  release/foldable-content-0.5.22.zip \
-  release/foldable-content-demo-vault-0.5.22.zip \
-  --title "0.5.22" \
-  --notes "Add default shortcuts, a before/after illustration, and a clearer bug-feedback path with GitHub issue forms and in-app Help and feedback links."
+  release/foldable-content-0.5.23.zip \
+  release/foldable-content-demo-vault-0.5.23.zip \
+  --title "0.5.23" \
+  --notes "Fix fold detection in HTML comments and four-space-indented prose, prevent stale Reading-view fold state when switching notes, and document the tested support scope."
 ```
 
-检查 Release 页面，确认 tag 是 `0.5.22`，并且资产列表中能看到三个独立文件和两个 ZIP。
+检查 Release 页面，确认 tag 是 `0.5.23`，并且资产列表中能看到三个独立文件和两个 ZIP。
 
 ## 4. 提交到 Obsidian 社区目录
 

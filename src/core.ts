@@ -347,6 +347,110 @@ const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 /**
+ * Replace HTML comment text with spaces while walking a line. Comments are
+ * only special outside code fences, so callers must preserve fenced lines.
+ */
+function stripHtmlCommentsFromLine(
+  line: string,
+  inComment: boolean,
+): { text: string; inComment: boolean } {
+  let text = "";
+  let cursor = 0;
+
+  while (cursor < line.length) {
+    if (inComment) {
+      const end = line.indexOf("-->", cursor);
+      if (end === -1) {
+        text += " ".repeat(line.length - cursor);
+        cursor = line.length;
+        break;
+      }
+      text += " ".repeat(end + 3 - cursor);
+      cursor = end + 3;
+      inComment = false;
+      continue;
+    }
+
+    const start = line.indexOf("<!--", cursor);
+    if (start === -1) {
+      text += line.slice(cursor);
+      break;
+    }
+    text += line.slice(cursor, start);
+    const end = line.indexOf("-->", start + 4);
+    if (end === -1) {
+      text += " ".repeat(line.length - start);
+      inComment = true;
+      cursor = line.length;
+    } else {
+      text += " ".repeat(end + 3 - start);
+      cursor = end + 3;
+    }
+  }
+
+  return { text, inComment };
+}
+
+/**
+ * Mask HTML comments while leaving fenced code untouched. Fences inside a
+ * comment are inert, and tags inside a fence are not HTML or comments.
+ */
+function maskIgnoredMarkdown(lines: string[]): {
+  masked: string[];
+  inFence: Set<number>;
+} {
+  const masked = lines.slice();
+  const inFence = new Set<number>();
+  let inComment = false;
+  let cursor = 0;
+
+  while (cursor < lines.length) {
+    const stripped = stripHtmlCommentsFromLine(lines[cursor] ?? "", inComment);
+    inComment = stripped.inComment;
+    masked[cursor] = stripped.text;
+
+    const opener = FENCE_OPEN.exec(stripped.text);
+    if (!opener) {
+      cursor += 1;
+      continue;
+    }
+    const marker = opener[1] ?? "";
+    const info = opener[2] ?? "";
+    if (marker[0] === "`" && info.includes("`")) {
+      cursor += 1;
+      continue;
+    }
+
+    let closeLine = -1;
+    for (let line = cursor + 1; line < lines.length; line += 1) {
+      const closer = FENCE_CLOSE.exec(lines[line] ?? "");
+      const candidate = closer?.[1] ?? "";
+      if (candidate.length >= marker.length && candidate[0] === marker[0]) {
+        closeLine = line;
+        break;
+      }
+    }
+    if (closeLine === -1) {
+      for (let line = cursor; line < lines.length; line += 1) {
+        masked[line] = lines[line] ?? "";
+        inFence.add(line);
+      }
+      break;
+    }
+
+    // Fenced content is literal Markdown: an HTML comment opener in a code
+    // sample must not hide the rest of the document.
+    for (let line = cursor; line <= closeLine; line += 1) {
+      masked[line] = lines[line] ?? "";
+      inFence.add(line);
+    }
+    cursor = closeLine + 1;
+  }
+
+  return { masked, inFence };
+}
+
+/**
  * Find fenced code blocks and the closed fold regions inside them, with the
  * document line positions needed by a Live Preview CodeMirror extension.
  *
@@ -359,11 +463,12 @@ export function scanFencedCodeBlocks(
   defaultTitle: string = DEFAULT_TITLES["fold-code"],
 ): ScannedCodeBlock[] {
   const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
+  const { masked } = maskIgnoredMarkdown(lines);
   const blocks: ScannedCodeBlock[] = [];
   let cursor = 0;
 
   while (cursor < lines.length) {
-    const opener = FENCE_OPEN.exec(lines[cursor] ?? "");
+    const opener = FENCE_OPEN.exec(masked[cursor] ?? "");
     if (!opener) {
       cursor += 1;
       continue;
@@ -456,42 +561,9 @@ export function scanProseFolds(
   const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ScannedProseFold[] = [];
 
-  // Mark fenced lines first. This includes fences inside an open prose fold,
-  // so a `</details>` example inside a code sample is inert.
-  const inFence = new Set<number>();
-  let cursor = 0;
-  while (cursor < lines.length) {
-    const opener = FENCE_OPEN.exec(lines[cursor] ?? "");
-    if (!opener) {
-      cursor += 1;
-      continue;
-    }
-    const marker = opener[1] ?? "";
-    const info = opener[2] ?? "";
-    if (marker[0] === "`" && info.includes("`")) {
-      cursor += 1;
-      continue;
-    }
-
-    let closeLine = -1;
-    for (let line = cursor + 1; line < lines.length; line += 1) {
-      const closer = FENCE_CLOSE.exec(lines[line] ?? "");
-      const candidate = closer?.[1] ?? "";
-      if (
-        candidate.length >= marker.length &&
-        candidate[0] === marker[0]
-      ) {
-        closeLine = line;
-        break;
-      }
-    }
-    if (closeLine === -1) {
-      for (let line = cursor; line < lines.length; line += 1) inFence.add(line);
-      break;
-    }
-    for (let line = cursor; line <= closeLine; line += 1) inFence.add(line);
-    cursor = closeLine + 1;
-  }
+  // Mark fenced lines and mask HTML comments first. A close tag inside a
+  // fence or a multi-line comment must not terminate a real fold.
+  const { masked, inFence } = maskIgnoredMarkdown(lines);
 
   // YAML properties are not Markdown body. Do not turn comment-looking values
   // in a frontmatter property into a fold.
@@ -514,7 +586,12 @@ export function scanProseFolds(
 
   for (let line = scanStart; line < lines.length; line += 1) {
     if (inFence.has(line)) continue;
-    const text = lines[line] ?? "";
+    const text = masked[line] ?? "";
+
+    // Four spaces (or a tab) at the start of a line is an indented code
+    // sample, not a fold. Folds in lists should use up to three leading
+    // spaces so their intent is unambiguous to this line-oriented scanner.
+    if (/^(?: {4}|\t)/.test(text)) continue;
 
     if (pending === null) {
       const opening = parseDetailsOpening(text);
@@ -522,7 +599,7 @@ export function scanProseFolds(
         let bodyStart = line + 1;
         let title = opening.summary;
         if (title === null && bodyStart < lines.length && !inFence.has(bodyStart)) {
-          const summary = parseSummaryLine(lines[bodyStart] ?? "");
+          const summary = parseSummaryLine(masked[bodyStart] ?? "");
           if (summary !== null) {
             title = summary;
             bodyStart += 1;

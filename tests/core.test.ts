@@ -636,6 +636,64 @@ describe("scanProseFolds", () => {
       ),
     ).toEqual([]);
   });
+
+  it("ignores fold-like markup in indented code samples", () => {
+    const doc = [
+      "## Example",
+      "",
+      "    <details>",
+      "    <summary>example only</summary>",
+      "    </details>",
+      "",
+      "<details>",
+      "<summary>Real fold</summary>",
+      "",
+      "    </details>",
+      "",
+      "</details>",
+      "after",
+    ].join("\n");
+    const folds = scanProseFolds(doc);
+    expect(folds).toHaveLength(1);
+    expect(folds[0]).toMatchObject({
+      openLine: 6,
+      closeLine: 11,
+      title: "Real fold",
+    });
+    expect(folds[0]?.body).toContain("    </details>");
+  });
+
+  it("ignores fold markup inside HTML comments, including commented-out fences", () => {
+    const doc = [
+      "<!--",
+      "<details>",
+      "<summary>hidden</summary>",
+      "hidden body",
+      "</details>",
+      "-->",
+      "text <!-- <details><summary>inline</summary> --> between",
+      "<!--",
+      "```md",
+      "<details>",
+      "<summary>fenced inside comment</summary>",
+      "</details>",
+      "```",
+      "-->",
+      "<details>",
+      "<summary>Real fold</summary>",
+      "visible",
+      "</details>",
+    ].join("\n");
+    expect(scanProseFolds(doc)).toEqual([
+      {
+        openLine: 14,
+        closeLine: 17,
+        title: "Real fold",
+        explicitOpen: null,
+        body: "visible",
+      },
+    ]);
+  });
 });
 
 describe("source helpers", () => {
@@ -758,6 +816,29 @@ describe("scanFencedCodeBlocks", () => {
       "> ```",
     ].join("\n");
     expect(scanFencedCodeBlocks(doc)).toEqual([]);
+  });
+
+  it("ignores fenced code blocks inside HTML comments", () => {
+    const doc = [
+      "<!--",
+      "```bash",
+      "<details>",
+      "<summary>not real</summary>",
+      "hidden",
+      "</details>",
+      "```",
+      "-->",
+      "```bash",
+      "<details>",
+      "<summary>real</summary>",
+      "shown",
+      "</details>",
+      "```",
+    ].join("\n");
+    const blocks = scanFencedCodeBlocks(doc);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.openLine).toBe(8);
+    expect(blocks[0]?.folds[0]?.title).toBe("real");
   });
 
   it("keeps multiple folds in their authored order with unique stable keys", () => {

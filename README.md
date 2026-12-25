@@ -16,7 +16,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.22.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.5.23.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -26,7 +26,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.5.22.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.5.23.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -38,7 +38,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 Foldable Content is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/foldable-content). Install it from **Settings → Community plugins → Browse**, or open the directory page and choose **Install**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.5.22 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
+Requires Obsidian **1.8.7 or later**. Version 0.5.23 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
 
 ## Usage
 
@@ -207,9 +207,33 @@ Open **Settings → Foldable Content**:
 
 **Settings → Foldable Content → Help and feedback** links to the same forms and to the open issue list.
 
+## Support scope
+
+The table below records what was actually exercised for **v0.5.23 on Obsidian 1.16.2**. "Supported" means supported by the plugin's interactive folding; other combinations may render, but are not covered by this pass.
+
+| Placement | Reading view | Live Preview |
+| --- | --- | --- |
+| Top-level prose `<details>` | Supported | Supported |
+| Ordinary Markdown inside a prose fold (headings, paragraphs, emphasis, links, highlights, math, lists, tasks, tables, blockquotes, callouts, images, fenced code) | Supported | Supported |
+| Code-block fold markers in a top-level fenced code block | Supported | Supported |
+| Code-block fold markers in a fenced code block inside a top-level prose fold | Supported | Supported |
+| Prose `<details>` inside a blockquote or callout | Obsidian-native `<details>` only; no plugin frame or controls | Not supported; raw tags may remain visible |
+| Prose `<details>` inside a list item | Obsidian-native `<details>` only; no plugin frame or controls | Partial: it opens and closes, but the list marker is not retained |
+| Code-block folds inside a blockquote or callout | Supported | Blockquote: not supported. Callout: supported |
+| Code-block folds inside a list item | Supported | Supported |
+| A `<details>` fold nested inside another fold | Not supported | Not supported |
+
+Notes:
+
+- **Obsidian-native `<details>`** means the element can still open and close, but does not receive the plugin's accent frame, copy/collapse controls, or fold state.
+- Fold tags inside HTML comments, and inside prose lines indented by four spaces (which Markdown treats as code), are ignored. Use fenced code blocks for code you want to fold so both views behave the same way.
+- `<summary>` is displayed as plain text; inline HTML inside the title is not interpreted.
+- Keep prose folds at the top level for consistent behavior. Folds placed inside blockquotes, callouts, or list items are outside the stable support scope and may be revisited in a future release.
+
 ## Known limitations
 
 - **Fold regions are not nested.** Both prose and code blocks recognize paired outermost tags only. Another pair inside a fold region is treated as ordinary content, and unmatched tags remain as written.
+- **Fold containers are only partly supported.** See [Support scope](#support-scope) above: Reading view falls back to Obsidian's native `<details>` for folds inside blockquotes, callouts, and list items, while Live Preview does not render prose folds inside blockquotes or callouts reliably.
 - **Live Preview prose folds are rendered from source line ranges by the plugin.** To edit prose, use Source mode, or move the cursor into the block to temporarily reveal its raw source.
 - Code-block folds in Reading view and Live Preview are handled by a Markdown postprocessor and a CodeMirror extension respectively. Folds inside a prose fold also work. Compatibility with third-party plugins that replace the editor or renderer is not guaranteed.
 - Manual code-fold state is kept only for the current Obsidian session and is not written to notes or settings. After a restart, state comes from the source tags and settings. Manual prose fold state is not stored by the plugin.
@@ -219,6 +243,7 @@ Open **Settings → Foldable Content**:
 
 ## Changelog
 
+- **0.5.23** — Fix `<details>` detection inside HTML comments and four-space-indented prose blocks, and prevent stale prose-fold state from leaking between notes in Reading view. Document the tested support scope for folds inside blockquotes, callouts, lists, code blocks, and other Markdown containers. 48 unit tests.
 - **0.5.22** — Add default shortcuts (⌘H / Ctrl+H to complete the fold skeleton; ⇧⌘H / Ctrl+Shift+H to wrap a selection) with conflict guidance in the settings and READMEs. Add a localized before/after illustration, GitHub bug report and feature request forms, and Help and feedback links in the settings page.
 - **0.5.21** — Add the **Complete the fold skeleton** command, available in the command palette and assignable through Obsidian's native **Settings → Hotkeys**. It also works when automatic completion is off. Document shortcut setup and command behavior in both languages.
 - **0.5.20** — Add auto-completion of a `<details>` / `<details open>` line into a complete fold skeleton in Source mode and Live Preview. The cursor lands inside `<summary>`, indentation and attributes are preserved, and the completion also works inside fenced code blocks. Can be disabled in settings.
@@ -246,7 +271,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 45 unit tests
+npm test             # 48 unit tests
 npm run check        # TypeScript type check
 npm run build        # writes main.js to the project root
 npm run dev          # watch and rebuild incrementally; reload the plugin in Obsidian

@@ -16,7 +16,7 @@ body:
     attributes:
       label: Foldable Content version
       description: Shown in Settings → Community plugins, and in the plugin settings heading.
-      placeholder: "0.5.22"
+      placeholder: "0.5.23"
     validations:
       required: true
   - type: input
