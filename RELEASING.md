@@ -64,3 +64,54 @@ gh release create 0.5.23 \
 2. 运行 `npm test`、`npm run check`、`npm run package`。
 3. 提交并推送源码，然后创建一个 tag 等于新版本号的 GitHub Release，上传新的 `main.js`、`manifest.json`、`styles.css`。
 4. 已经上架的插件不需要重新提交；Obsidian 会从后续 Release 获取更新。
+
+## 6. 每次发布后：生成社区更新摘要
+
+**每次发布新版本后都必须生成**，用于回复已经发布过的中文社区和 Obsidian Forum 话题。两个语言版本都要写，不能只贴一个链接。
+
+格式固定如下：
+
+1. 标题：
+   - 中文：`**更新：Foldable Content <版本> 已发布**`
+   - English: `**Update: Foldable Content <version> is out**`
+2. 用一句话说明这一版是修补还是功能更新。
+3. 用项目符号列出本次主要变化；优先写用户可感知的行为变化和修复。
+4. 如果「当前支持范围 / Support scope」有变化，用项目符号摘要说明；没有变化可省略这一节。
+5. 写一句测试状态，例如 `当前 48 项测试全部通过。` / `All 48 tests pass.`
+6. 最后单独一行放 GitHub Release 链接。
+
+可直接复制的骨架：
+
+```markdown
+**更新：Foldable Content <版本> 已发布**
+
+<一句话说明这一版的性质。>
+
+- <主要变化 1>
+- <主要变化 2>
+- <主要变化 3>
+
+<若支持范围有变化，在这里列 1–3 条；没有则删除。>
+
+当前 <测试数量> 项测试全部通过。更新说明与安装包：
+
+https://github.com/y-Adrian/foldable-content/releases/tag/<版本>
+```
+
+```markdown
+**Update: Foldable Content <version> is out**
+
+<One sentence describing this release.>
+
+- <Main change 1>
+- <Main change 2>
+- <Main change 3>
+
+<If the support scope changed, summarize it here in 1–3 bullets; otherwise delete.>
+
+All <test count> tests pass. Release notes and packages:
+
+https://github.com/y-Adrian/foldable-content/releases/tag/<version>
+```
+
+发布时也把这两段摘要贴进本次给用户的交付说明：先中文版，再英文版，分别用「中文版」和「English version」小标题分开。
