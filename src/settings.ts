@@ -85,8 +85,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
           {
             name: t("显示复制代码按钮", "Show code copy button"),
             desc: t(
-              "阅读视图显示整块代码的复制按钮；Live Preview 折叠状态的折叠栏按钮只复制被折叠的行，展开后隐藏。",
-              "Shows a button for the complete code block in Reading view. In Live Preview, the collapsed fold header copies only its folded lines and hides when expanded.",
+              "阅读视图的代码块按钮复制完整代码（包括隐藏部分）；Live Preview 折叠状态的折叠栏按钮只复制被折叠的行，展开后隐藏。",
+              "In Reading view, the code-block button copies the full code, including folded lines. In Live Preview, the collapsed fold header copies only its folded lines and hides when expanded.",
             ),
             control: { type: "toggle", key: "showCopyButton", defaultValue: true },
           },
@@ -243,8 +243,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       .setName(t("显示复制代码按钮", "Show code copy button"))
       .setDesc(
         t(
-          "阅读视图显示整块代码的复制按钮；Live Preview 折叠状态的折叠栏按钮只复制被折叠的行，展开后隐藏。",
-          "Shows a button for the complete code block in Reading view. In Live Preview, the collapsed fold header copies only its folded lines and hides when expanded.",
+          "阅读视图的代码块按钮复制完整代码（包括隐藏部分）；Live Preview 折叠状态的折叠栏按钮只复制被折叠的行，展开后隐藏。",
+          "In Reading view, the code-block button copies the full code, including folded lines. In Live Preview, the collapsed fold header copies only its folded lines and hides when expanded.",
         ),
       )
       .addToggle((toggle) =>

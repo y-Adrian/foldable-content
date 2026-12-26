@@ -4,13 +4,16 @@ All notable changes to Foldable Content. The latest released version is 0.5.24.
 
 ## Unreleased
 
-- Add a continuous-integration workflow for Node 22 that type-checks, tests, builds, packages, and uploads the packaged plugin.
-- Unify fold interaction for blockquotes, Callouts, list items, and nested prose folds: apply the fold card styling and hover/focus **Collapse** control in Reading view as well as Live Preview.
+- Add a continuous-integration workflow for Node 22 that type-checks, tests, runs the parser benchmark, builds, packages, and uploads the packaged plugin.
+- Unify fold interaction for blockquotes, Callouts, list items, and nested prose folds: apply the fold card styling and hover/focus **Collapse** control in Reading view as well as Live Preview. An expanded top-level prose fold in Live Preview also exposes its **Collapse** control on hover/focus; it stays visible on touch screens.
 - Support nested prose `<details>` blocks: Reading view rebuilds both outer and inner folds; Live Preview renders the outer fold as the interactive widget and keeps inner folds toggleable in its body. Discard duplicate late render fragments when switching notes or views.
 - Support code-block folds inside blockquoted fenced code blocks in Live Preview by rendering the whole blockquote.
 - Add **Expand all fold regions** and **Collapse all fold regions** commands for the active view.
 - Add **Restore fold state after restart** (off by default; requires **Remember fold state for this session**). Top-level prose and code-block fold choices can now be remembered for the session and optionally persisted in plugin data, never in note text.
-- Split release history into this file and add regression tests; 55 unit tests at the time of writing.
+- Clarify the different copy scopes: the Reading-view block button is now **Copy full code** (includes folded lines); the Live Preview collapsed fold-header button remains **Copy folded content** (only hidden lines, hidden when expanded). Update the settings explanations and localized labels.
+- Enable mobile plugin loading (`isDesktopOnly: false`) and add touch rules so copy, collapse, and edit controls stay visible without hover and offer 32 px targets. The narrow layout was checked with touch emulation; test on a physical iOS/Android device before relying on it.
+- Add `npm run benchmark` (also run in CI) for a deterministic parser workload, and add a manifest test that guards the mobile declaration.
+- Split release history into this file and add regression tests; 56 unit tests at the time of writing.
 
 
 ## Release history

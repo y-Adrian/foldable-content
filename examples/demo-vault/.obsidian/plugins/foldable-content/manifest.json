@@ -5,5 +5,5 @@
   "minAppVersion": "1.8.7",
   "description": "Fold long prose and code excerpts into expandable details sections without turning a whole code block into a fold. Includes editor completion, in-place editing, and keyboard shortcuts.",
   "author": "Adrian Tobar",
-  "isDesktopOnly": true
+  "isDesktopOnly": false
 }

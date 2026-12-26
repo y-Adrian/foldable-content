@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getLanguage } from "obsidian";
 import {
@@ -1079,7 +1080,7 @@ describe("UI language selection", () => {
   it("switches every dynamic label between Chinese and English", () => {
     mockedGetLanguage.mockReturnValue("zh-CN");
     expect(dynamicText()).toEqual({
-      copyCode: "复制代码",
+      copyCode: "复制完整代码",
       copyFold: "复制折叠内容",
       collapseFold: "折叠",
       expandFold: "展开",
@@ -1093,7 +1094,7 @@ describe("UI language selection", () => {
 
     mockedGetLanguage.mockReturnValue("en");
     expect(dynamicText()).toEqual({
-      copyCode: "Copy code",
+      copyCode: "Copy full code",
       copyFold: "Copy folded content",
       collapseFold: "Collapse",
       expandFold: "Expand",
@@ -1104,5 +1105,14 @@ describe("UI language selection", () => {
     });
     expect(foldActionLabel(true, "Full output")).toBe("Collapse Full output");
     expect(foldActionLabel(false, "Full output")).toBe("Expand Full output");
+  });
+});
+
+describe("plugin metadata", () => {
+  it("declares mobile support in the manifest", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../manifest.json", import.meta.url), "utf8"),
+    ) as { isDesktopOnly?: boolean };
+    expect(manifest.isDesktopOnly).toBe(false);
   });
 });

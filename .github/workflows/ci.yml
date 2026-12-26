@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: Type-check, test, and package
+    name: Type-check, test, benchmark, and package
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -31,6 +31,9 @@ jobs:
 
       - name: Run unit tests
         run: npm test
+
+      - name: Run parser benchmark
+        run: npm run benchmark
 
       - name: Build production bundle
         run: npm run build

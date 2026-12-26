@@ -15,6 +15,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 - **自动补全折叠框架**：在源码模式或 Live Preview 中，一行只写到 `<details>` 或 `<details open>` 时，插件会补上 `<summary></summary>`、正文空行和 `</details>`，并把光标放进 `<summary>`。命令默认快捷键：macOS 为 ⌘H，Windows/Linux 为 Ctrl+H。
 - **块引用、Callout 和列表中的折叠**：这些容器里也可以放正文折叠，并跟随原容器的格式。Live Preview 会按原始源码整块渲染容器，保留引用前缀、Callout 样式、列表标记和缩进；悬停时右上角出现的铅笔可显示源码。
 - **一键展开 / 折叠全部：** 在命令面板运行 **Foldable Content: 展开全部折叠区域** 或 **折叠全部折叠区域**。开启 **重启后恢复折叠状态** 后，插件管理的折叠选择还会跨 Obsidian 会话保存。
+- **复制按钮含义明确：** 阅读视图的代码块按钮名为**复制完整代码**，包含折叠的行；Live Preview 折叠状态的折叠栏按钮名为**复制折叠内容**，只复制被隐藏的行，展开后隐藏。
 
 ![只折叠代码块中间长输出的效果](docs/demo-code-fold.png)
 
@@ -46,7 +47,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 Foldable Content 已在 [Obsidian 社区目录](https://community.obsidian.md/plugins/foldable-content) 上架。可以在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装，或打开目录页点击 **Install**。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.5.24 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）；本版本仅支持桌面端。
+要求 Obsidian **1.8.7 或更高版本**。v0.5.24 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
 
 ## 用法
 
@@ -170,7 +171,7 @@ $ echo $?
 ```
 ````
 
-**初始状态优先级：** 正文和代码块内折叠都以源码里的 `<details open>` 为优先；没有 `open` 属性时使用设置里的“默认展开折叠内容”。代码块内还可用“记住本次会话中的代码内折叠状态”保留手动切换；正文折叠的手动切换不跨视图保存。
+**初始状态优先级：** 正文和代码块内折叠都以源码里的 `<details open>` 为优先；没有 `open` 属性时使用设置里的“默认展开折叠内容”。开启“在本次会话中记住折叠状态”后，插件管理的正文和代码块内折叠都会保留手动切换；再开启“重启后恢复折叠状态”，这些选择会写入插件数据并在重启后恢复。初始状态仍以源码里的 `open` 属性为最高优先级。
 
 ### 设置
 
@@ -260,8 +261,9 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 55 项单元测试
+npm test             # 56 项单元测试
 npm run check        # TypeScript 类型检查
+npm run benchmark    # 解析器耗时与宽松的回归预算
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）
 npm run package      # 构建 + 更新演示仓库 + 写入 release/ 压缩包
@@ -282,13 +284,18 @@ styles.css           折叠样式（阅读视图、Live Preview）
 tests/core.test.ts   单元测试
 examples/demo-vault  可直接打开的示例仓库
 scripts/package.mjs  无第三方依赖的 zip 打包脚本
+scripts/benchmark.mjs 可复现的解析器基准（CI 也会运行）
 scripts/make-comparison.mjs  生成中英文折叠前后对比图的 SVG 源文件
 docs/                README 截图
 RELEASING.md         发布到 GitHub 与 Obsidian 社区目录的清单
 CHANGELOG.md         英文版本历史与尚未发布的改动
 CHANGELOG.zh.md      中文版本历史与尚未发布的改动
-.github/workflows/ci.yml   持续集成：类型检查、测试、构建与打包
+.github/workflows/ci.yml   持续集成：类型检查、测试、基准测试、构建与打包
 ```
+
+### 性能
+
+`npm run benchmark` 用 esbuild 打包纯解析代码，对一份确定性的合成教程计时：1,000 个正文折叠（120 KB）、400 个围栏代码块（239 KB）、100 个块引用折叠容器和 100 个列表折叠容器。维护者 macOS 机器上的典型合计中位数约为 **9 ms**（正文扫描约 1.3 ms、代码围栏扫描约 3.6 ms、列表容器约 2.6 ms）。脚本会在合计中位数超过 250 ms 时失败，可用 `FOLD_BENCH_BUDGET_MS` 调整 CI 机器上的预算。这个基准覆盖 Obsidian 布局组件之前的解析工作，不包含浏览器渲染耗时。
 
 ### 本地化约定
 

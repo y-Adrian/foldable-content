@@ -13,6 +13,7 @@
 - **Complete the fold skeleton:** finish typing a line containing only `<details>` or `<details open>` in Source mode or Live Preview, and the plugin fills in `<summary></summary>`, a blank body line, and `</details>` for you. The command also has a default shortcut: ⌘H on macOS or Ctrl+H on Windows/Linux.
 - **Folds in a blockquote, Callout, or list:** a prose fold placed inside one of these containers now follows the container's formatting in both views. In Live Preview the whole container is rendered from source so quote prefixes, Callout styling, list markers, and indentation stay intact; a hover pencil reveals the source.
 - **Open or close everything:** use **Foldable Content: Expand all fold regions** or **Collapse all fold regions** in the command palette. Turn on **Restore fold state after restart** to remember plugin-managed fold choices between Obsidian sessions.
+- **Clear copy actions:** in Reading view the block button is labelled **Copy full code** and includes folded lines; in Live Preview the collapsed fold header's button is labelled **Copy folded content** and copies only the hidden lines. It hides when the fold is expanded.
 
 ## Installation
 
@@ -40,7 +41,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 Foldable Content is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/foldable-content). Install it from **Settings → Community plugins → Browse**, or open the directory page and choose **Install**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.5.24 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. This plugin is desktop-only.
+Requires Obsidian **1.8.7 or later**. Version 0.5.24 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
 
 ## Usage
 
@@ -258,8 +259,9 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 55 unit tests
+npm test             # 56 unit tests
 npm run check        # TypeScript type check
+npm run benchmark    # parser timings and a generous regression budget
 npm run build        # writes main.js to the project root
 npm run dev          # watch and rebuild incrementally; reload the plugin in Obsidian
 npm run package      # build, update the demo vault, and write both ZIPs to release/
@@ -280,13 +282,24 @@ styles.css            Reading view and Live Preview styles
 tests/core.test.ts    Unit tests
 examples/demo-vault   Demo vault that can be opened directly
 scripts/package.mjs   Dependency-free ZIP packaging script
+scripts/benchmark.mjs Reproducible parser benchmark (also run in CI)
 scripts/make-comparison.mjs   Generate the localized before/after illustration SVGs
 docs/                 README screenshots
 RELEASING.md          Checklist for GitHub and Obsidian community directory releases
 CHANGELOG.md          English release history and unreleased changes
 CHANGELOG.zh.md       Chinese release history and unreleased changes
-.github/workflows/ci.yml   CI: type-check, test, build, and package
+.github/workflows/ci.yml   CI: type-check, test, benchmark, build, and package
 ```
+
+### Performance
+
+`npm run benchmark` bundles the pure parsers with esbuild and measures a deterministic
+synthetic tutorial: 1,000 prose folds (120 KB), 400 fenced blocks (239 KB), 100 blockquoted
+fold containers, and 100 list fold containers. A typical baseline on the maintainer's
+macOS machine is a combined median of about **9 ms** (prose scan ~1.3 ms, fence scan
+~3.6 ms, list containers ~2.6 ms). The script fails if the combined median exceeds
+250 ms; set `FOLD_BENCH_BUDGET_MS` to adjust that budget on a slow CI runner. This covers
+the parser work before Obsidian lays out widgets, not browser rendering time.
 
 ### Localization
 

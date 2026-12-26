@@ -21,7 +21,7 @@ export function defaultTitle(kind: "fold" | "fold-code"): string {
 export function dynamicText() {
   const zh = getUiLanguage() === "zh";
   return {
-    copyCode: zh ? "复制代码" : "Copy code",
+    copyCode: zh ? "复制完整代码" : "Copy full code",
     copyFold: zh ? "复制折叠内容" : "Copy folded content",
     collapseFold: zh ? "折叠" : "Collapse",
     expandFold: zh ? "展开" : "Expand",

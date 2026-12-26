@@ -471,12 +471,15 @@ details.fd-prose > .fd-prose-content > :last-child {
    open fold, or while a keyboard user is focused inside it. */
 details.fd-reading-prose[open]:hover > summary .fd-fold-collapse,
 details.fd-reading-prose[open]:focus-within > summary .fd-fold-collapse,
+details.fd-lp-prose[open]:hover > summary .fd-fold-collapse,
+details.fd-lp-prose[open]:focus-within > summary .fd-fold-collapse,
 .fd-code-block > .fd-code-fold[open]:hover > .fd-code-fold-summary .fd-fold-collapse,
 .fd-code-block > .fd-code-fold[open]:focus-within > .fd-code-fold-summary .fd-fold-collapse {
   display: inline-flex;
 }
 
 details.fd-reading-prose > summary .fd-fold-collapse,
+details.fd-lp-prose > summary .fd-fold-collapse,
 .fd-code-block > .fd-code-fold > .fd-code-fold-summary .fd-fold-collapse {
   margin-left: auto;
 }
@@ -651,4 +654,37 @@ details.fd-reading-prose > summary .fd-fold-collapse,
 .fd-reading-fold-collapse-floating svg {
   height: 15px;
   width: 15px;
+}
+
+/* Touch screens have no pointer to hover: keep the secondary controls visible
+   and give them a target size that is comfortable to tap. These rules come
+   last so they override the compact desktop button dimensions above. Tapping
+   the header itself continues to toggle the native <details> disclosure. */
+@media (hover: none), (pointer: coarse) {
+  .fd-code-copy {
+    height: 32px;
+    opacity: 1;
+    width: 32px;
+  }
+
+  .fd-lp-fold-copy,
+  .fd-lp-fold-edit,
+  .fd-fold-collapse {
+    height: 32px;
+    margin-left: 4px;
+    opacity: 0.8;
+    width: 32px;
+  }
+
+  .cm-editor .fd-lp-fold.is-open .fd-fold-collapse,
+  details.fd-reading-prose[open] > summary .fd-fold-collapse,
+  details.fd-lp-prose[open] > summary .fd-fold-collapse,
+  .fd-code-block > .fd-code-fold[open] > .fd-code-fold-summary .fd-fold-collapse {
+    display: inline-flex;
+  }
+
+  .fd-fold-collapse-floating,
+  .fd-reading-fold-collapse-floating {
+    min-height: 32px;
+  }
 }
