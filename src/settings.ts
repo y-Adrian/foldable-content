@@ -13,6 +13,8 @@ export interface FoldableDetailsSettings {
   defaultOpen: boolean;
   /** Keep code-fold toggles for the app session so re-renders do not reset them. */
   rememberState: boolean;
+  /** Write remembered fold states to plugin data so they survive a restart. */
+  persistState: boolean;
   showLineCount: boolean;
   showCopyButton: boolean;
   /** Complete a standalone `<details>` opener into an empty fold skeleton. */
@@ -22,6 +24,7 @@ export interface FoldableDetailsSettings {
 export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
   defaultOpen: false,
   rememberState: true,
+  persistState: false,
   showLineCount: true,
   showCopyButton: true,
   autoComplete: true,
@@ -51,14 +54,25 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
           },
           {
             name: t(
-              "在本次会话中记住代码内折叠状态",
-              "Remember code-fold state for this session",
+              "在本次会话中记住折叠状态",
+              "Remember fold state for this session",
             ),
             desc: t(
-              "记住你在代码块内手动展开或折叠的选择，视图重绘时不会丢失；重启 Obsidian 后重置。",
-              "Keeps your manual open/closed choice for code-block regions when a view re-renders. Resets when Obsidian restarts.",
+              "记住你手动展开或折叠的选择，视图重绘时不会丢失；单独开启下一项后才会跨重启保存。",
+              "Keeps your manual open/closed choices when a view re-renders. Turn on the next option to also keep them across restarts.",
             ),
             control: { type: "toggle", key: "rememberState", defaultValue: true },
+          },
+          {
+            name: t(
+              "重启后恢复折叠状态",
+              "Restore fold state after restart",
+            ),
+            desc: t(
+              "需要开启上一项。把当前会话记录的折叠选择保存到插件数据，重启 Obsidian 后恢复；关闭后不写入保存数据。",
+              "Requires the previous option. Saves the fold choices from this session in plugin data and restores them after Obsidian restarts. When off, nothing is written to disk.",
+            ),
+            control: { type: "toggle", key: "persistState", defaultValue: false },
           },
           {
             name: t("显示语言与行数", "Show language and line count"),
@@ -128,6 +142,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
   override getControlValue(key: string): unknown {
     if (key === "defaultOpen") return this.plugin.settings.defaultOpen;
     if (key === "rememberState") return this.plugin.settings.rememberState;
+    if (key === "persistState") return this.plugin.settings.persistState;
     if (key === "showLineCount") return this.plugin.settings.showLineCount;
     if (key === "showCopyButton") return this.plugin.settings.showCopyButton;
     if (key === "autoComplete") return this.plugin.settings.autoComplete;
@@ -138,6 +153,7 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     if (typeof value !== "boolean") return;
     if (key === "defaultOpen") this.plugin.settings.defaultOpen = value;
     else if (key === "rememberState") this.plugin.settings.rememberState = value;
+    else if (key === "persistState") this.plugin.settings.persistState = value;
     else if (key === "showLineCount") this.plugin.settings.showLineCount = value;
     else if (key === "showCopyButton") this.plugin.settings.showCopyButton = value;
     else if (key === "autoComplete") this.plugin.settings.autoComplete = value;
@@ -173,12 +189,12 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName(
-        t("在本次会话中记住代码内折叠状态", "Remember code-fold state for this session"),
+        t("在本次会话中记住折叠状态", "Remember fold state for this session"),
       )
       .setDesc(
         t(
-          "记住你在代码块内手动展开或折叠的选择，视图重绘时不会丢失；重启 Obsidian 后重置。",
-          "Keeps your manual open/closed choice for code-block regions when a view re-renders. Resets when Obsidian restarts.",
+          "记住你手动展开或折叠的选择，视图重绘时不会丢失；单独开启下一项后才会跨重启保存。",
+          "Keeps your manual open/closed choices when a view re-renders. Turn on the next option to also keep them across restarts.",
         ),
       )
       .addToggle((toggle) =>
@@ -187,6 +203,23 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
           if (!value) this.plugin.clearRememberedState();
           await this.plugin.saveSettings();
           this.plugin.refreshPreviews();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(
+        t("重启后恢复折叠状态", "Restore fold state after restart"),
+      )
+      .setDesc(
+        t(
+          "需要开启上一项。把当前会话记录的折叠选择保存到插件数据，重启 Obsidian 后恢复；关闭后不写入保存数据。",
+          "Requires the previous option. Saves the fold choices from this session in plugin data and restores them after Obsidian restarts. When off, nothing is written to disk.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.persistState).onChange(async (value) => {
+          this.plugin.settings.persistState = value;
+          await this.plugin.saveSettings();
         }),
       );
 

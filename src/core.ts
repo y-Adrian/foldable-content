@@ -551,12 +551,15 @@ export interface ScannedProseFold {
  * same tags inside a fence belong to that code block and are handled by
  * `parseCodeBlock`.
  *
- * Regions do not nest: a second opening tag inside an open region is
- * ordinary body text.
+ * Nested folds are returned as part of their outermost fold's body. The
+ * Markdown renderer turns them into real inner `<details>` elements, while
+ * this scanner deliberately returns only the outer range so that a Live
+ * Preview replacement never overlaps an inner one.
  */
 export function scanProseFolds(
   documentText: string,
   defaultTitle: string = DEFAULT_TITLES.fold,
+  nested = false,
 ): ScannedProseFold[] {
   const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ScannedProseFold[] = [];
@@ -577,12 +580,12 @@ export function scanProseFolds(
     }
   }
 
-  let pending: {
+  const stack: Array<{
     openLine: number;
     bodyStart: number;
     title: string;
     explicitOpen: boolean | null;
-  } | null = null;
+  }> = [];
 
   for (let line = scanStart; line < lines.length; line += 1) {
     if (inFence.has(line)) continue;
@@ -593,30 +596,35 @@ export function scanProseFolds(
     // spaces so their intent is unambiguous to this line-oriented scanner.
     if (/^(?: {4}|\t)/.test(text)) continue;
 
-    if (pending === null) {
-      const opening = parseDetailsOpening(text);
-      if (opening) {
-        let bodyStart = line + 1;
-        let title = opening.summary;
-        if (title === null && bodyStart < lines.length && !inFence.has(bodyStart)) {
-          const summary = parseSummaryLine(masked[bodyStart] ?? "");
-          if (summary !== null) {
-            title = summary;
-            bodyStart += 1;
-          }
+    const opening = parseDetailsOpening(text);
+    if (opening) {
+      let bodyStart = line + 1;
+      let title = opening.summary;
+      if (title === null && bodyStart < lines.length && !inFence.has(bodyStart)) {
+        const summary = parseSummaryLine(masked[bodyStart] ?? "");
+        if (summary !== null) {
+          title = summary;
+          bodyStart += 1;
         }
-        pending = {
-          openLine: line,
-          bodyStart,
-          title: title || defaultTitle,
-          explicitOpen: opening.explicitOpen,
-        };
       }
+      stack.push({
+        openLine: line,
+        bodyStart,
+        title: title || defaultTitle,
+        explicitOpen: opening.explicitOpen,
+      });
       continue;
     }
 
-    if (!DETAILS_CLOSE_RE.test(text)) continue;
-    let bodyStart = pending.bodyStart;
+    if (!DETAILS_CLOSE_RE.test(text) || stack.length === 0) continue;
+    const closed = stack.pop()!;
+
+    // Live Preview cannot decorate overlapping ranges, so its default view is
+    // only the outermost fold. Reading view asks for every nested range so it
+    // can rebuild each level around Obsidian's rendered sibling blocks.
+    if (!nested && stack.length > 0) continue;
+
+    let bodyStart = closed.bodyStart;
     let bodyEnd = line;
     while (bodyStart < bodyEnd && (lines[bodyStart] ?? "").trim() === "") {
       bodyStart += 1;
@@ -625,15 +633,15 @@ export function scanProseFolds(
       bodyEnd -= 1;
     }
     blocks.push({
-      openLine: pending.openLine,
+      openLine: closed.openLine,
       closeLine: line,
-      title: pending.title,
-      explicitOpen: pending.explicitOpen,
+      title: closed.title,
+      explicitOpen: closed.explicitOpen,
       body: lines.slice(bodyStart, bodyEnd).join("\n"),
     });
-    pending = null;
   }
 
+  if (nested) blocks.sort((a, b) => a.openLine - b.openLine);
   return blocks;
 }
 
@@ -660,8 +668,8 @@ const QUOTED_LINE_PREFIX = /^(?: {0,3}> ?)+/;
 
 /**
  * Find contiguous blockquote/Callout regions containing at least one prose
- * fold. Nested quote depths are understood for detection; the exact source
- * (with prefixes) is kept for `MarkdownRenderer`.
+ * fold or a code-block fold. Nested quote depths are understood for
+ * detection; the exact source (with prefixes) is kept for `MarkdownRenderer`.
  */
 export function scanQuotedProseBlocks(
   documentText: string,
@@ -691,11 +699,16 @@ export function scanQuotedProseBlocks(
       cursor += 1;
     }
 
-    // `scanProseFolds` requires whole-line tags, so quoted `<details>` lines
-    // work here after removing the quote marker (or nested quote markers).
-    if (
-      scanProseFolds(unwrapped.join("\n"), defaultTitle).length === 0
-    ) {
+    // Both scanners expect whole-line tags and fences, so quoted `<details>`
+    // and quoted code fences work here after removing the quote marker (or
+    // nested quote markers).
+    const unquoted = unwrapped.join("\n");
+    const hasProseFold = scanProseFolds(unquoted, defaultTitle).length > 0;
+    const hasCodeFold = scanFencedCodeBlocks(
+      unquoted,
+      DEFAULT_TITLES["fold-code"],
+    ).some((block) => block.folds.length > 0);
+    if (!hasProseFold && !hasCodeFold) {
       continue;
     }
     blocks.push({
@@ -865,6 +878,18 @@ export function makeCodeFoldKey(
       ? `embedded-${hashText(embeddedSource)}`
       : (lineStart ?? "embedded");
   return `${sourcePath}|${scope}|fold-${foldIndex}`;
+}
+
+/**
+ * Stable identity for a top-level prose fold. The opening line is enough:
+ * the scanner never returns two top-level folds with the same opening line,
+ * and unlike the body text it does not change while a user edits the fold.
+ */
+export function makeProseFoldKey(
+  sourcePath: string,
+  openLine: number | null | undefined,
+): string {
+  return `${sourcePath}|${openLine ?? "embedded"}|prose`;
 }
 
 export function formatMeta(

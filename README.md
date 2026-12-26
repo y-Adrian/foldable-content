@@ -12,6 +12,7 @@
 - **Fold part of a code block:** put the same tags inside a normal fenced code block, around only the lines you want to hide. The rest of the code block remains visible; the whole block does not become a fold. Both Reading view and Live Preview are supported.
 - **Complete the fold skeleton:** finish typing a line containing only `<details>` or `<details open>` in Source mode or Live Preview, and the plugin fills in `<summary></summary>`, a blank body line, and `</details>` for you. The command also has a default shortcut: ⌘H on macOS or Ctrl+H on Windows/Linux.
 - **Folds in a blockquote, Callout, or list:** a prose fold placed inside one of these containers now follows the container's formatting in both views. In Live Preview the whole container is rendered from source so quote prefixes, Callout styling, list markers, and indentation stay intact; a hover pencil reveals the source.
+- **Open or close everything:** use **Foldable Content: Expand all fold regions** or **Collapse all fold regions** in the command palette. Turn on **Restore fold state after restart** to remember plugin-managed fold choices between Obsidian sessions.
 
 ## Installation
 
@@ -67,7 +68,7 @@ systemctl cat demo-api
 - `<details>` starts collapsed. Use `<details open>` to start expanded. Leave a blank line between `<summary>` and the body, and put `<details>`, `<summary>`, and `</details>` on their own lines.
 - `<details open><summary>Title</summary>` on one line is also accepted. When `<summary>` is omitted, the title is `details` in English UI and `详情` in Chinese UI.
 - Content between the tags is rendered as ordinary Markdown: lists, tables, math, images, callouts, and fenced code blocks are supported. `<details>` text inside a fenced code block is not mistaken for prose folding.
-- Nested folds are not supported: a second `<details>` inside a fold region is treated as ordinary content. Unclosed tags do not produce a fold region.
+- Nested prose folds are supported. Reading view rebuilds inner and outer folds; Live Preview renders the outer fold as the interactive widget and nested folds stay clickable inside its rendered body. Close inner pairs before outer ones; unclosed tags do not produce a fold region.
 - In Live Preview, prose folds are rendered as clickable units. To edit the Markdown body, switch to **Source mode** (via the command palette) or move the cursor into the block's line range. The raw source is shown while the cursor is in the range and the fold is rendered again when the cursor leaves it.
 
 **Automatic fold skeleton:** in Source mode or Live Preview, finish typing a line that contains only `<details>` or `<details open>`. The plugin expands it to the full block and places the cursor inside the empty `<summary>` so you can type the title immediately:
@@ -163,7 +164,7 @@ Prose and code blocks use exactly the same tags. The following JSON example fold
 ```
 ````
 
-**Initial state precedence:** an `<details open>` attribute in the source wins for both prose and code-block folds. Without `open`, the “Expand folds by default” setting applies. Within one Obsidian session, code-block folds can also keep a manual toggle state; manual prose toggles are not stored across views.
+**Initial state precedence:** an `<details open>` attribute in the source wins for both prose and code-block folds. Without `open`, the “Expand folds by default” setting applies. Plugin-managed prose folds and code-block folds keep a manual toggle state for the current session; **Restore fold state after restart** can persist those choices in plugin data. Nested folds and folds inside containers use their source attribute and are not part of that saved state.
 
 ### Settings
 
@@ -172,7 +173,8 @@ Open **Settings → Foldable Content**:
 | Setting | Default | Description |
 | --- | --- | --- |
 | Expand folds by default | Off | Used by prose and code-block folds without an `open` attribute. Also controls whether **Wrap selection in a fold block** inserts `<details open>` or `<details>`. The source `open` attribute wins |
-| Remember code-fold state for this session | On | Keeps manual open/closed choices for code-block regions across re-renders and view switches. Resets when Obsidian restarts |
+| Remember fold state for this session | On | Keeps manual prose and code-block fold choices across re-renders and view switches. When “Restore fold state after restart” is off, it resets when Obsidian restarts |
+| Restore fold state after restart | Off | Requires “Remember fold state for this session”. Saves the current session's fold choices in plugin data and restores them after an Obsidian restart; when off, no fold state is written to disk |
 | Show language and line count | On | Shows `bash · 11 lines`, `JSON · 9 lines`, etc. on the right of a collapsed code-fold header. Hidden when expanded so the code area stays continuous |
 | Show code copy button | On | In Reading view, the block copy button copies the full code, including hidden lines. In Live Preview, the collapsed fold header's button copies only its folded content; it is hidden when expanded |
 | Auto-complete the fold skeleton | On | When a line in Source mode or Live Preview contains only `<details>` or `<details open>`, complete it to a full fold with `<summary></summary>`, a blank body line, and `</details>`. The cursor lands inside the summary. Preserves indentation and attributes, and works in fenced code blocks. Turning it off disables only the automatic trigger; the command still works |
@@ -185,7 +187,8 @@ Open **Settings → Foldable Content**:
 - In **Live Preview**, the copy button on a collapsed fold header copies only the **folded code lines** (without tags or the `<summary>` line). It is hidden when the fold is expanded so the code area stays continuous. Neither folding nor copying modifies the note source.
 - The command palette contains **Foldable Content: Wrap selection in a fold block** (default: ⇧⌘H on macOS, Ctrl+Shift+H on Windows/Linux). With a Markdown selection, it preserves the selection and wraps it in `<details>` / `<summary>` / `</details>`, without adding `>` to every line or putting prose inside a code fence. With no selection, it inserts a fold containing placeholder text. The default open/closed state follows the “Expand folds by default” setting.
 - It also contains **Foldable Content: Complete the fold skeleton** (default: ⌘H on macOS, Ctrl+H on Windows/Linux). On a standalone `<details>` or `<details open>` line it completes that line in place; with a text selection it inserts a blank skeleton in place of the selection; otherwise it inserts a skeleton at the cursor. It works even when automatic completion is off.
-- Manual prose fold state is not written to the note. Switching views or re-rendering returns to the source `open` attribute or the default setting. Only code-block fold state is remembered for the session.
+- Manual fold state is never written into the note. With “Remember fold state for this session” on (default), plugin-managed prose and code folds keep toggles across re-renders; enable “Restore fold state after restart” to persist them in plugin data.
+- **Foldable Content: Expand all fold regions** and **Foldable Content: Collapse all fold regions** act on every fold currently loaded in the active note, in either view. In Reading view, scroll the note if a fold has not been loaded yet.
 - Reassign or clear either default in **Settings → Hotkeys** (search for **Foldable Content**). The command labels follow Obsidian's interface language; see [Keyboard shortcuts](#keyboard-shortcuts) for conflict notes.
 
 ## Demo vault
@@ -210,7 +213,7 @@ Open **Settings → Foldable Content**:
 
 ## Support scope
 
-The table below records what was actually exercised for **v0.5.24 on Obsidian 1.16.2**. "Supported" means the fold opens and closes in that view. Container folds use Obsidian's native `<details>` controls; top-level folds also get the plugin's accent frame, copy/collapse controls, and remembered state.
+The table below records the combinations exercised during the current (unreleased) improvement work on Obsidian 1.16.2. "Supported" means the fold opens and closes in that view. Container and nested folds now receive the plugin's fold card styling and hover Collapse affordance; remembered/persisted state is limited to top-level prose and code-block folds.
 
 ![Prose folds inside a blockquote, Callout, and list in Live Preview, with list markers and indentation intact](docs/container-folds-lp.jpg)
 
@@ -220,55 +223,34 @@ The table below records what was actually exercised for **v0.5.24 on Obsidian 1.
 | Ordinary Markdown inside a prose fold (headings, paragraphs, emphasis, links, highlights, math, lists, tasks, tables, blockquotes, callouts, images, fenced code) | Supported | Supported |
 | Code-block fold markers in a top-level fenced code block | Supported | Supported |
 | Code-block fold markers in a fenced code block inside a top-level prose fold | Supported | Supported |
-| Prose `<details>` inside a blockquote or callout | Supported via Obsidian-native `<details>` controls | Supported via whole-container rendering; native `<details>` controls |
-| Prose `<details>` inside a list item | Supported via Obsidian-native `<details>` controls; list markers and indentation preserved | Supported via whole-list rendering; list markers and indentation preserved; native `<details>` controls |
-| Code-block folds inside a blockquote or callout | Supported | Blockquote: not supported. Callout: supported |
+| Prose `<details>` inside a blockquote or callout | Supported; fold card styling and hover Collapse | Supported via whole-container rendering; fold card styling and hover Collapse |
+| Prose `<details>` inside a list item | Supported; list markers and indentation preserved; fold card styling and hover Collapse | Supported via whole-list rendering; list markers and indentation preserved; fold card styling and hover Collapse |
+| Code-block folds inside a blockquote or callout | Supported | Supported (whole-blockquote rendering for blockquotes) |
 | Code-block folds inside a list item | Supported | Supported |
-| A `<details>` fold nested inside another fold | Not supported | Not supported |
+| A prose `<details>` nested inside another prose fold | Supported | Supported; the outer fold is the widget and inner folds stay toggleable in its body |
 
 Notes:
 
-- **Obsidian-native `<details>`** means the element can still open and close, but does not receive the plugin's accent frame, copy/collapse controls, or fold state. Prose folds inside blockquotes, Callouts, and lists use these native controls in both views.
+- Nested folds and folds inside containers keep Obsidian's native summary toggles for the inner element; they do not have independent remembered or persisted state. State for them follows the source `open` attribute and the default-open setting.
 - In Live Preview, a blockquote, Callout, or list that contains a prose fold is rendered as one whole container block. Use the hover pencil at its top-right, or move the cursor into it, to reveal its raw source. List markers, numbering, and indentation are preserved.
 - Fold tags inside HTML comments, and inside prose lines indented by four spaces (which Markdown treats as code), are ignored. Use fenced code blocks for code you want to fold so both views behave the same way.
 - `<summary>` is displayed as plain text; inline HTML inside the title is not interpreted.
-- Top-level prose folds remain the most feature-rich option: they get the plugin's accent frame, copy and collapse controls, and remembered state. Prose folds inside blockquotes, Callouts, and lists are supported through container rendering; see the notes above for their native-controls behavior.
+- In Reading view, Obsidian can leave inline Markdown inside a `<details>` in a list item literal. Use Live Preview or a top-level fold when a container fold needs rich body formatting.
 
 ## Known limitations
 
-- **Fold regions are not nested.** Both prose and code blocks recognize paired outermost tags only. Another pair inside a fold region is treated as ordinary content, and unmatched tags remain as written.
-- **Container folds use native controls and cannot be nested.** See [Support scope](#support-scope) above: prose folds inside blockquotes, Callouts, and lists render their whole container in Live Preview and preserve its formatting, but use Obsidian's native `<details>` controls without the top-level accent frame, copy button, or remembered state. Code-block folds inside a blockquote are still not supported in Live Preview; use a top-level code block or a Callout instead.
+- **Nested folds are supported for prose only.** In Live Preview only the outer prose fold is a CodeMirror widget; inner folds are rendered inside its body. Code-block folds still recognize paired outermost tags only. Unmatched tags remain as written.
+- **Container and nested folds have limited state behavior.** Live Preview renders blockquotes, Callouts, and lists containing a prose fold as whole container blocks, and blockquoted fenced code blocks containing code folds as whole blockquotes. Reading view relies on Obsidian's native `<details>` rendering before the plugin enhances it. These folds use their source `open` attribute and do not get independent remembered/persisted state.
 - **Live Preview prose folds are rendered from source line ranges by the plugin.** To edit prose, use Source mode, or move the cursor into the block to temporarily reveal its raw source.
 - Code-block folds in Reading view and Live Preview are handled by a Markdown postprocessor and a CodeMirror extension respectively. Folds inside a prose fold also work. Compatibility with third-party plugins that replace the editor or renderer is not guaranteed.
-- Manual code-fold state is kept only for the current Obsidian session and is not written to notes or settings. After a restart, state comes from the source tags and settings. Manual prose fold state is not stored by the plugin.
+- Manual fold state for top-level prose and code-block folds is kept for the current Obsidian session and is never written into notes. Enable **Restore fold state after restart** to also save those choices in plugin data (never note text). Turning that setting off stops writing fold state to disk. After a restart without it, state comes from the source tags and settings.
 - Code-block fold state is keyed by file, code-block start line (or a content hash for embedded previews), and the fold's ordinal within that block. Editing code does not unexpectedly collapse the region because its text changed. However, adding or removing fold regions or moving a top-level code block may make earlier session state no longer match.
 - Prose folds depend on the plugin's postprocessor and Live Preview extension. Interactive folding is not guaranteed in other Markdown renderers, exported PDFs, or Obsidian Publish, and the Markdown body may not render there the way Obsidian renders it.
-- There is currently no “expand all / collapse all” command, and per-note open state is not saved across restarts.
+- The expand/collapse-all commands only affect folds currently loaded in the active view. In Reading view, scroll through the note if sections have not yet been loaded.
 
 ## Changelog
 
-- **0.5.24** — Render blockquotes, Callouts, and lists containing prose folds as whole container blocks in Live Preview, so list markers and indentation survive and folds open and close correctly. Add whole-container edit-source controls, container-scanning tests, a Live Preview screenshot, and updated support scope. 54 unit tests.
-- **0.5.23** — Fix `<details>` detection inside HTML comments and four-space-indented prose blocks, and prevent stale prose-fold state from leaking between notes in Reading view. Document the tested support scope for folds inside blockquotes, callouts, lists, code blocks, and other Markdown containers. 48 unit tests.
-- **0.5.22** — Add default shortcuts (⌘H / Ctrl+H to complete the fold skeleton; ⇧⌘H / Ctrl+Shift+H to wrap a selection) with conflict guidance in the settings and READMEs. Add a localized before/after illustration, GitHub bug report and feature request forms, and Help and feedback links in the settings page.
-- **0.5.21** — Add the **Complete the fold skeleton** command, available in the command palette and assignable through Obsidian's native **Settings → Hotkeys**. It also works when automatic completion is off. Document shortcut setup and command behavior in both languages.
-- **0.5.20** — Add auto-completion of a `<details>` / `<details open>` line into a complete fold skeleton in Source mode and Live Preview. The cursor lands inside `<summary>`, indentation and attributes are preserved, and the completion also works inside fenced code blocks. Can be disabled in settings.
-- **0.5.19** — Add an **Edit fold source** pencil button to code-block folds in Live Preview. It reveals the raw tags and selects the summary title so both the summary and `<details>` attributes can be edited in place.
-- **0.5.18** — Add the hover/focus chevron button to Reading-view folds, plus a sticky floating **Collapse** control for long Reading-view folds.
-- **0.5.17** — Localize the generated fallback fold title (`详情` in Chinese UI, `details` in English UI); explicit `<summary>` titles stay verbatim.
-- **0.5.16** — Follow Obsidian's UI language for settings, hint examples, button labels, copy feedback, and accessible fold/copy labels in both Chinese and English.
-- **0.5.15** — Attach the floating Collapse button to the fold's right border at the top of the visible page instead of leaving it at the outer edge of the editor.
-- **0.5.14** — Keep the expanded frame continuous through long virtualized folds with per-line borders, and add a top-right floating Collapse button while a fold header is scrolled out of view.
-- **0.5.12** — Make the expanded fold frame accent-colored and more visible; mirror the actual gutters added by line-number plugins (fixes header position shifting with Code Block Numbers).
-- **0.5.13** — Draw the Live Preview fold frame as one overlay so its left edge is not hidden by line-number gutters, and add a hover-revealed Collapse button on expanded folds.
-- **0.5.11** — Keep the Live Preview fold title and arrow in the same position when toggling, and mirror the code line insets on the expanded header.
-- **0.5.10** — Add a subtle framed area around expanded code-block folds in Reading view and Live Preview.
-- **0.5.9** — Raise the minimum Obsidian version to 1.8.7, matching the `getLanguage()` API used for language detection.
-- **0.5.8** — Address source-review findings: use Obsidian DOM helpers, `getLanguage()`, declarative setting definitions, and safe Prism token rendering without `innerHTML`; declare the CodeMirror packages as runtime dependencies.
-- **0.5.7** — Address community directory review warnings: use an ASCII period in the manifest description, remove the `!important` overrides and `text-indent` usage, and provide this English README.
-- **0.5.6** — Renamed the plugin and repository to **Foldable Content** (plugin ID `foldable-content`); marked desktop-only with `isDesktopOnly: true`.
-- **0.5.5** — The Live Preview collapsed-fold copy button copies only the folded lines. Expanded fold headers match adjacent code line width, including themes that narrow code lines.
-- **0.5.4** — Removed extra blank rows in Live Preview expanded code folds and hid right-side metadata, copy button, and separators while expanded.
-- **0.5.0** — Unified prose and code-block folds on `<details>` / `<summary>` tags.
+See [CHANGELOG.md](CHANGELOG.md) for the full release history and the unreleased changes.
 
 ## Development
 
@@ -276,7 +258,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 54 unit tests
+npm test             # 55 unit tests
 npm run check        # TypeScript type check
 npm run build        # writes main.js to the project root
 npm run dev          # watch and rebuild incrementally; reload the plugin in Obsidian
@@ -289,6 +271,7 @@ Project layout:
 src/
   core.ts            Parse shared <details> tags, scan fences, format metadata,
                      build wrapped selections, generate stable code-fold state keys
+  foldDom.ts         Shared Collapse control and nested/prose fold enhancement
   i18n.ts            Chinese / English UI strings
   settings.ts        Settings data and settings tab
   main.ts            Reading view postprocessor, code-fold views, state, copy, and command
@@ -300,6 +283,9 @@ scripts/package.mjs   Dependency-free ZIP packaging script
 scripts/make-comparison.mjs   Generate the localized before/after illustration SVGs
 docs/                 README screenshots
 RELEASING.md          Checklist for GitHub and Obsidian community directory releases
+CHANGELOG.md          English release history and unreleased changes
+CHANGELOG.zh.md       Chinese release history and unreleased changes
+.github/workflows/ci.yml   CI: type-check, test, build, and package
 ```
 
 ### Localization

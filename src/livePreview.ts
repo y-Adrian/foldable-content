@@ -26,6 +26,7 @@ import {
   detailsSkeleton,
   formatMeta,
   makeCodeFoldKey,
+  makeProseFoldKey,
   scanFencedCodeBlocks,
   scanListProseBlocks,
   scanProseFolds,
@@ -42,6 +43,7 @@ import {
   foldActionLabel,
   getUiLanguage,
 } from "./i18n";
+import { addFoldCollapseControl, enhanceNestedProseFolds } from "./foldDom";
 import type { FoldableDetailsSettings } from "./settings";
 
 /** The part of the plugin the Live Preview extension needs. */
@@ -141,6 +143,7 @@ class LivePreviewProseWidget extends WidgetType {
     private readonly sourcePath: string,
     private readonly block: ScannedProseFold,
     private readonly initialOpen: boolean,
+    private readonly stateKey: string,
   ) {
     super();
   }
@@ -150,6 +153,7 @@ class LivePreviewProseWidget extends WidgetType {
       other instanceof LivePreviewProseWidget &&
       other.host === this.host &&
       other.sourcePath === this.sourcePath &&
+      other.stateKey === this.stateKey &&
       other.block.openLine === this.block.openLine &&
       other.block.closeLine === this.block.closeLine &&
       other.block.explicitOpen === this.block.explicitOpen &&
@@ -162,14 +166,23 @@ class LivePreviewProseWidget extends WidgetType {
   override toDOM(): HTMLElement {
     const details = createEl("details", { cls: "fd-prose fd-lp-prose" });
     details.open = this.initialOpen;
+    details.dataset.fdKey = this.stateKey;
 
     details.createEl("summary", {
       cls: "fd-prose-summary",
       text: this.block.title,
     });
+    addFoldCollapseControl(details, this.block.title);
 
     const content = details.createDiv({
       cls: "fd-prose-content markdown-rendered",
+    });
+
+    let lastObserved = this.initialOpen;
+    details.addEventListener("toggle", () => {
+      if (details.open === lastObserved) return;
+      lastObserved = details.open;
+      this.host.rememberState(this.stateKey, details.open);
     });
 
     const component = new Component();
@@ -182,7 +195,9 @@ class LivePreviewProseWidget extends WidgetType {
         content,
         this.sourcePath,
         component,
-      ).catch(() => undefined);
+      )
+        .then(() => enhanceNestedProseFolds(content))
+        .catch(() => undefined);
     }
     return details;
   }
@@ -239,7 +254,9 @@ class LivePreviewContainerWidget extends WidgetType {
       content,
       this.sourcePath,
       component,
-    ).catch(() => undefined);
+    )
+      .then(() => enhanceNestedProseFolds(content))
+      .catch(() => undefined);
 
     const edit = root.createEl("button", {
       cls: "fd-lp-container-edit clickable-icon",
@@ -742,6 +759,64 @@ export class LivePreviewController {
     view.dispatch({ effects: this.setOpenEffect.of({ key, open }) });
   }
 
+  /**
+   * Apply one state to every fold the active editor knows about. The editor
+   * keeps working in its normal mode: prose and code folds rebuild through
+   * their ordinary state effects, while quote/Callout/list widgets only need
+   * their rendered `<details>` elements updated.
+   */
+  setAllFolds(view: EditorView, open: boolean): boolean {
+    let livePreview = false;
+    try {
+      livePreview = view.state.field(editorLivePreviewField, false) === true;
+    } catch {
+      return false;
+    }
+    if (!livePreview) return false;
+
+    let sourcePath = "";
+    try {
+      sourcePath =
+        view.state.field(editorInfoField, false)?.file?.path ?? "";
+    } catch {
+      // Inline editors still get per-editor state keys.
+    }
+
+    const documentText = view.state.doc.toString();
+    const keys = new Set<string>();
+    try {
+      for (const fold of scanProseFolds(documentText, defaultTitle("fold"))) {
+        keys.add(makeProseFoldKey(sourcePath, fold.openLine));
+      }
+      for (const block of scanFencedCodeBlocks(
+        documentText,
+        defaultTitle("fold-code"),
+      )) {
+        for (const fold of block.folds) {
+          keys.add(makeCodeFoldKey(sourcePath, block.openLine, fold.index));
+        }
+      }
+    } catch {
+      return false;
+    }
+
+    const containerDetails = view.contentDOM.querySelectorAll<HTMLDetailsElement>(
+      ".fd-lp-container details",
+    );
+    if (keys.size === 0 && containerDetails.length === 0) return false;
+
+    for (const key of keys) this.host.rememberState(key, open);
+    if (keys.size > 0) {
+      view.dispatch({
+        effects: Array.from(keys, (key) =>
+          this.setOpenEffect.of({ key, open }),
+        ),
+      });
+    }
+    for (const details of Array.from(containerDetails)) details.open = open;
+    return true;
+  }
+
   private buildDecorations(
     state: EditorState,
     overrides: Map<string, boolean>,
@@ -844,13 +919,20 @@ export class LivePreviewController {
       if (touched) continue;
       const from = state.doc.line(prose.openLine + 1).from;
       const to = state.doc.line(prose.closeLine + 1).to;
+      const stateKey = makeProseFoldKey(sourcePath, prose.openLine);
+      const open =
+        this.host.getRememberedState(stateKey) ??
+        overrides.get(stateKey) ??
+        prose.explicitOpen ??
+        settings.defaultOpen;
       ranges.push(
         Decoration.replace({
           widget: new LivePreviewProseWidget(
             this.host,
             sourcePath,
             prose,
-            prose.explicitOpen ?? settings.defaultOpen,
+            open,
+            stateKey,
           ),
           block: true,
         }).range(from, to),

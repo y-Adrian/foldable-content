@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to Foldable Content. The latest released version is 0.5.24.
+
+## Unreleased
+
+- Add a continuous-integration workflow for Node 22 that type-checks, tests, builds, packages, and uploads the packaged plugin.
+- Unify fold interaction for blockquotes, Callouts, list items, and nested prose folds: apply the fold card styling and hover/focus **Collapse** control in Reading view as well as Live Preview.
+- Support nested prose `<details>` blocks: Reading view rebuilds both outer and inner folds; Live Preview renders the outer fold as the interactive widget and keeps inner folds toggleable in its body. Discard duplicate late render fragments when switching notes or views.
+- Support code-block folds inside blockquoted fenced code blocks in Live Preview by rendering the whole blockquote.
+- Add **Expand all fold regions** and **Collapse all fold regions** commands for the active view.
+- Add **Restore fold state after restart** (off by default; requires **Remember fold state for this session**). Top-level prose and code-block fold choices can now be remembered for the session and optionally persisted in plugin data, never in note text.
+- Split release history into this file and add regression tests; 55 unit tests at the time of writing.
+
+
+## Release history
+
+- **0.5.24** — Render blockquotes, Callouts, and lists containing prose folds as whole container blocks in Live Preview, so list markers and indentation survive and folds open and close correctly. Add whole-container edit-source controls, container-scanning tests, a Live Preview screenshot, and updated support scope. 54 unit tests.
+- **0.5.23** — Fix `<details>` detection inside HTML comments and four-space-indented prose blocks, and prevent stale prose-fold state from leaking between notes in Reading view. Document the tested support scope for folds inside blockquotes, callouts, lists, code blocks, and other Markdown containers. 48 unit tests.
+- **0.5.22** — Add default shortcuts (⌘H / Ctrl+H to complete the fold skeleton; ⇧⌘H / Ctrl+Shift+H to wrap a selection) with conflict guidance in the settings and READMEs. Add a localized before/after illustration, GitHub bug report and feature request forms, and Help and feedback links in the settings page.
+- **0.5.21** — Add the **Complete the fold skeleton** command, available in the command palette and assignable through Obsidian's native **Settings → Hotkeys**. It also works when automatic completion is off. Document shortcut setup and command behavior in both languages.
+- **0.5.20** — Add auto-completion of a `<details>` / `<details open>` line into a complete fold skeleton in Source mode and Live Preview. The cursor lands inside `<summary>`, indentation and attributes are preserved, and the completion also works inside fenced code blocks. Can be disabled in settings.
+- **0.5.19** — Add an **Edit fold source** pencil button to code-block folds in Live Preview. It reveals the raw tags and selects the summary title so both the summary and `<details>` attributes can be edited in place.
+- **0.5.18** — Add the hover/focus chevron button to Reading-view folds, plus a sticky floating **Collapse** control for long Reading-view folds.
+- **0.5.17** — Localize the generated fallback fold title (`详情` in Chinese UI, `details` in English UI); explicit `<summary>` titles stay verbatim.
+- **0.5.16** — Follow Obsidian's UI language for settings, hint examples, button labels, copy feedback, and accessible fold/copy labels in both Chinese and English.
+- **0.5.15** — Attach the floating Collapse button to the fold's right border at the top of the visible page instead of leaving it at the outer edge of the editor.
+- **0.5.14** — Keep the expanded frame continuous through long virtualized folds with per-line borders, and add a top-right floating Collapse button while a fold header is scrolled out of view.
+- **0.5.12** — Make the expanded fold frame accent-colored and more visible; mirror the actual gutters added by line-number plugins (fixes header position shifting with Code Block Numbers).
+- **0.5.13** — Draw the Live Preview fold frame as one overlay so its left edge is not hidden by line-number gutters, and add a hover-revealed Collapse button on expanded folds.
+- **0.5.11** — Keep the Live Preview fold title and arrow in the same position when toggling, and mirror the code line insets on the expanded header.
+- **0.5.10** — Add a subtle framed area around expanded code-block folds in Reading view and Live Preview.
+- **0.5.9** — Raise the minimum Obsidian version to 1.8.7, matching the `getLanguage()` API used for language detection.
+- **0.5.8** — Address source-review findings: use Obsidian DOM helpers, `getLanguage()`, declarative setting definitions, and safe Prism token rendering without `innerHTML`; declare the CodeMirror packages as runtime dependencies.
+- **0.5.7** — Address community directory review warnings: use an ASCII period in the manifest description, remove the `!important` overrides and `text-indent` usage, and provide this English README.
+- **0.5.6** — Renamed the plugin and repository to **Foldable Content** (plugin ID `foldable-content`); marked desktop-only with `isDesktopOnly: true`.
+- **0.5.5** — The Live Preview collapsed-fold copy button copies only the folded lines. Expanded fold headers match adjacent code line width, including themes that narrow code lines.
+- **0.5.4** — Removed extra blank rows in Live Preview expanded code folds and hid right-side metadata, copy button, and separators while expanded.
+- **0.5.0** — Unified prose and code-block folds on `<details>` / `<summary>` tags.

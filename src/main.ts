@@ -7,11 +7,13 @@ import {
   loadPrism,
   setIcon,
 } from "obsidian";
+import type { EditorView } from "@codemirror/view";
 import {
   buildFoldSnippet,
   detailsSkeleton,
   formatMeta,
   makeCodeFoldKey,
+  makeProseFoldKey,
   normaliseCodeSource,
   normaliseLanguage,
   parseCodeBlock,
@@ -22,10 +24,10 @@ import {
 import {
   defaultTitle,
   dynamicText,
-  foldActionLabel,
   getUiLanguage,
   t,
 } from "./i18n";
+import { addFoldCollapseControl, enhanceNestedProseFolds } from "./foldDom";
 import { LivePreviewController } from "./livePreview";
 import {
   DEFAULT_SETTINGS,
@@ -81,42 +83,11 @@ function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
   const loaded: Partial<FoldableDetailsSettings> = {};
   if (typeof record.defaultOpen === "boolean") loaded.defaultOpen = record.defaultOpen;
   if (typeof record.rememberState === "boolean") loaded.rememberState = record.rememberState;
+  if (typeof record.persistState === "boolean") loaded.persistState = record.persistState;
   if (typeof record.showLineCount === "boolean") loaded.showLineCount = record.showLineCount;
   if (typeof record.showCopyButton === "boolean") loaded.showCopyButton = record.showCopyButton;
   if (typeof record.autoComplete === "boolean") loaded.autoComplete = record.autoComplete;
   return loaded;
-}
-
-/**
- * Reading-view folds are real `<details>` elements. Add the same explicit
- * Collapse affordance Live Preview exposes, while leaving the native summary
- * toggle untouched for pointer and keyboard users.
- */
-function addReadingCollapseControl(
-  details: HTMLDetailsElement,
-  title: string,
-): void {
-  const summary = details.querySelector<HTMLElement>(":scope > summary");
-  if (!summary) return;
-
-  const collapse = createEl("button", {
-    cls: "fd-fold-collapse clickable-icon",
-    attr: {
-      type: "button",
-      "aria-label": foldActionLabel(true, title),
-      "data-tooltip-position": "top",
-    },
-  });
-  setIcon(collapse, "chevron-up");
-  collapse.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    details.open = false;
-  });
-  collapse.addEventListener("keydown", (event) => {
-    event.stopPropagation();
-  });
-  summary.appendChild(collapse);
 }
 
 interface ReadingFoldState {
@@ -260,15 +231,67 @@ export default class FoldableDetailsPlugin extends Plugin {
         editor.setCursor(skeletonCursorPosition(snippet, cursor.line));
       },
     });
+
+    this.addCommand({
+      id: "expand-all-folds",
+      name: t("展开全部折叠区域", "Expand all fold regions"),
+      callback: () => this.setAllFolds(true),
+    });
+
+    this.addCommand({
+      id: "collapse-all-folds",
+      name: t("折叠全部折叠区域", "Collapse all fold regions"),
+      callback: () => this.setAllFolds(false),
+    });
+  }
+
+  private setAllFolds(open: boolean): void {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return;
+
+    if (view.getMode() === "preview") {
+      const preview = view.containerEl.querySelector<HTMLElement>(
+        ".markdown-preview-view",
+      );
+      if (!preview) return;
+      for (const details of Array.from(
+        preview.querySelectorAll<HTMLDetailsElement>("details"),
+      )) {
+        details.open = open;
+      }
+      return;
+    }
+
+    const editorView = (
+      view as unknown as { editor?: { cm?: EditorView } }
+    ).editor?.cm;
+    if (editorView) this.livePreview.setAllFolds(editorView, open);
   }
 
   async loadSettings(): Promise<void> {
     const stored: unknown = await this.loadData();
     this.settings = { ...DEFAULT_SETTINGS, ...readStoredSettings(stored) };
+    this.openStates.clear();
+    if (
+      this.settings.persistState &&
+      typeof stored === "object" &&
+      stored !== null
+    ) {
+      const foldStates = (stored as Record<string, unknown>).foldStates;
+      if (typeof foldStates === "object" && foldStates !== null) {
+        for (const [key, value] of Object.entries(foldStates)) {
+          if (typeof value === "boolean") this.openStates.set(key, value);
+        }
+      }
+    }
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    const stored: Record<string, unknown> = { ...this.settings };
+    if (this.settings.persistState) {
+      stored.foldStates = Object.fromEntries(this.openStates);
+    }
+    await this.saveData(stored);
   }
 
   /**
@@ -429,8 +452,18 @@ export default class FoldableDetailsPlugin extends Plugin {
     ctx: MarkdownPostProcessorContext,
     documentText: string,
   ): void {
-    const specs = scanProseFolds(documentText, defaultTitle("fold"));
-    if (specs.length === 0) return;
+    // Reading view rebuilds folds bottom-up from the rendered sibling blocks.
+    // Include nested ranges so inner folds receive the same content grouping
+    // and state handling as top-level ones; Live Preview deliberately keeps
+    // only the outer range because its replacements cannot overlap.
+    const specs = scanProseFolds(documentText, defaultTitle("fold"), true);
+    if (specs.length === 0) {
+      // Obsidian renders a prose fold inside a blockquote, Callout, or list
+      // natively. It is not a direct child of the preview sizer, so there is
+      // no wrapper to rebuild here; still give it the shared fold affordances.
+      enhanceNestedProseFolds(sizer);
+      return;
+    }
 
     const children = Array.from(sizer.children).filter(
       (child): child is HTMLElement => child.instanceOf(HTMLElement),
@@ -453,6 +486,23 @@ export default class FoldableDetailsPlugin extends Plugin {
         (child) => lineStarts.get(child) === spec.openLine,
       );
       if (!wrapper) continue;
+      const stateKey = makeProseFoldKey(ctx.sourcePath, spec.openLine);
+
+      // Obsidian can finish rendering another batch of sections after an
+      // earlier reflow already rebuilt the same fold. The late wrapper has no
+      // body of its own (the real content was already moved into the original
+      // fold), so discard it instead of creating a duplicate fold.
+      const siblingFold = Array.from(
+        sizer.querySelectorAll<HTMLDetailsElement>("details.fd-prose"),
+      ).find(
+        (candidate) =>
+          candidate.dataset.fdKey === stateKey && !wrapper.contains(candidate),
+      );
+      if (siblingFold) {
+        wrapper.remove();
+        continue;
+      }
+
       const existing = wrapper.querySelector<HTMLDetailsElement>(
         ":scope > details.fd-prose",
       );
@@ -465,18 +515,45 @@ export default class FoldableDetailsPlugin extends Plugin {
         details.dataset.fdProseBound = "true";
         details.dataset.fdExplicit =
           spec.explicitOpen === null ? "" : String(spec.explicitOpen);
-        details.open = spec.explicitOpen ?? this.settings.defaultOpen;
+        details.dataset.fdKey = stateKey;
+        details.open =
+          this.getRememberedState(stateKey) ??
+          spec.explicitOpen ??
+          this.settings.defaultOpen;
+        details.dataset.fdLastObserved = String(details.open);
         details.createEl("summary", {
           cls: "fd-prose-summary",
           text: spec.title,
         });
-        addReadingCollapseControl(details, spec.title);
+        addFoldCollapseControl(details, spec.title);
         content = details.createDiv({ cls: "fd-prose-content markdown-rendered" });
 
         // Reuse Obsidian's rendered DOM (including code-block fold views) by
         // moving the sibling contents into the new details body.
         wrapper.empty();
         wrapper.appendChild(details);
+      }
+
+      // Reading view is reused when switching notes. Re-read the state of the
+      // same fold and ignore the synthetic toggle events that assignment can
+      // produce, so a settings change or pane switch cannot look like a click.
+      const foldKey = details.dataset.fdKey;
+      if (foldKey) {
+        const remembered = this.getRememberedState(foldKey);
+        if (remembered !== undefined && details.open !== remembered) {
+          details.dataset.fdLastObserved = String(remembered);
+          details.open = remembered;
+        }
+        if (!details.dataset.fdStateBound) {
+          details.dataset.fdStateBound = "true";
+          this.registerDomEvent(details, "toggle", () => {
+            if (details.open === (details.dataset.fdLastObserved === "true")) {
+              return;
+            }
+            details.dataset.fdLastObserved = String(details.open);
+            this.rememberState(foldKey, details.open);
+          });
+        }
       }
 
       // Obsidian can finish rendering a native <details> within this wrapper
@@ -496,7 +573,12 @@ export default class FoldableDetailsPlugin extends Plugin {
         next = following;
       }
       if (next && lineStarts.get(next) === spec.closeLine) next.remove();
+      enhanceNestedProseFolds(wrapper);
     }
+    // Also cover native folds that live inside another rendered container
+    // (blockquote, Callout, list item) and therefore never matched a sizer
+    // wrapper above.
+    enhanceNestedProseFolds(sizer);
     this.scheduleReadingFoldOverlayRefresh();
   }
 
@@ -554,10 +636,12 @@ export default class FoldableDetailsPlugin extends Plugin {
   rememberState(key: string, open: boolean): void {
     if (!this.settings.rememberState) return;
     this.openStates.set(key, open);
+    if (this.settings.persistState) void this.saveSettings();
   }
 
   clearRememberedState(): void {
     this.openStates.clear();
+    if (this.settings.persistState) void this.saveSettings();
   }
 
   private initializeReadingFoldOverlay(): void {
@@ -731,11 +815,17 @@ export default class FoldableDetailsPlugin extends Plugin {
         "details.fd-reading-prose",
       ),
     )) {
-      // A details element with an explicit open attribute always keeps its
-      // state. Otherwise the global default applies, just as to code folds.
-      if (details.dataset.fdExplicit === "") {
-        details.open = this.settings.defaultOpen;
-      }
+      const stateKey = details.dataset.fdKey;
+      if (!stateKey) continue;
+      const remembered = this.getRememberedState(stateKey);
+      const explicit = details.dataset.fdExplicit;
+      const next =
+        remembered ??
+        (explicit === "" || explicit === undefined
+          ? this.settings.defaultOpen
+          : explicit === "true");
+      details.dataset.fdLastObserved = String(next);
+      details.open = next;
     }
     this.livePreview?.refreshEditors();
   }
@@ -814,7 +904,7 @@ class CodeBlockView extends MarkdownRenderChild {
       chevronEl.setAttribute("aria-hidden", "true");
       summaryEl.createSpan({ cls: "fd-code-fold-title", text: part.title });
       const metaEl = summaryEl.createSpan({ cls: "fd-code-fold-meta" });
-      addReadingCollapseControl(detailsEl, part.title);
+      addFoldCollapseControl(detailsEl, part.title);
       const bodyEl = detailsEl.createDiv({ cls: "fd-code-fold-body" });
       // An empty fold has zero lines; other folds end with a newline just like
       // the surrounding visible code pieces.

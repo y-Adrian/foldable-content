@@ -557,14 +557,17 @@ describe("scanProseFolds", () => {
     ]);
   });
 
-  it("requires whole-line tags and does not nest folds", () => {
+  it("requires whole-line tags and returns only the outermost nested fold", () => {
     const doc = [
       "inline <details> text",
       "<details>",
       "<summary>Outer</summary>",
-      "<details>",
+      "outer before",
+      "<details open>",
       "<summary>Inner</summary>",
       "hidden",
+      "</details>",
+      "after inner",
       "</details>",
       "outside",
     ].join("\n");
@@ -572,11 +575,22 @@ describe("scanProseFolds", () => {
     expect(folds).toHaveLength(1);
     expect(folds[0]).toMatchObject({
       openLine: 1,
-      closeLine: 6,
+      closeLine: 9,
       title: "Outer",
       explicitOpen: null,
-      body: "<details>\n<summary>Inner</summary>\nhidden",
+      body:
+        "outer before\n<details open>\n<summary>Inner</summary>\nhidden\n</details>\nafter inner",
     });
+    expect(
+      scanProseFolds(doc, undefined, true).map((fold) => [
+        fold.openLine,
+        fold.closeLine,
+        fold.title,
+      ]),
+    ).toEqual([
+      [1, 9, "Outer"],
+      [4, 7, "Inner"],
+    ]);
   });
 
   it("ignores unmatched openings and orphan closings, then still finds a later fold", () => {
@@ -771,6 +785,30 @@ describe("scanQuotedProseBlocks", () => {
         startLine: 8,
         endLine: 11,
         source: doc.split("\n").slice(8, 12).join("\n"),
+      },
+    ]);
+  });
+
+  it("finds blockquoted code fences that contain a code-block fold", () => {
+    const lines = [
+      "> ```bash",
+      "> echo before",
+      "> <details open>",
+      "> <summary>quoted log</summary>",
+      "> quoted hidden",
+      "> </details>",
+      "> echo after",
+      "> ```",
+      "",
+      "> ```bash",
+      "> no fold here",
+      "> ```",
+    ];
+    expect(scanQuotedProseBlocks(lines.join("\n"))).toEqual([
+      {
+        startLine: 0,
+        endLine: 7,
+        source: lines.slice(0, 8).join("\n"),
       },
     ]);
   });
