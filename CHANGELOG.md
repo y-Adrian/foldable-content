@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Foldable Content. The latest released version is 0.5.24.
+All notable changes to Foldable Content. The latest released version is 0.6.0.
 
-## Unreleased
+## 0.6.0 — 2026-12-26
 
 - Add a continuous-integration workflow for Node 22 that type-checks, tests, runs the parser benchmark, builds, packages, and uploads the packaged plugin.
 - Unify fold interaction for blockquotes, Callouts, list items, and nested prose folds: apply the fold card styling and hover/focus **Collapse** control in Reading view as well as Live Preview. An expanded top-level prose fold in Live Preview also exposes its **Collapse** control on hover/focus; it stays visible on touch screens.
