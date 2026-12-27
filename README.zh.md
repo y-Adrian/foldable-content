@@ -18,7 +18,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 - **一键展开 / 折叠全部：** 在命令面板运行 **Foldable Content: 展开全部折叠区域** 或 **折叠全部折叠区域**。开启 **重启后恢复折叠状态** 后，插件管理的折叠选择还会跨 Obsidian 会话保存。
 - **复制按钮含义明确：** 阅读视图的代码块按钮名为**复制完整代码**，包含折叠的行；Live Preview 折叠状态的折叠栏按钮名为**复制折叠内容**，只复制被隐藏的行，展开后隐藏。
 
-![只折叠代码块中间长输出的效果](docs/demo-code-fold.png)
+![只折叠代码块中间长输出的效果](docs/demo-code-fold.zh.png)
 
 完整版本历史见 [CHANGELOG.zh.md](CHANGELOG.zh.md)。
 
@@ -113,7 +113,7 @@ systemctl cat demo-api
 
 展开后的样子（演示仓库里的“完整的检查记录”）：
 
-![展开的 Markdown 折叠块，里面包含普通代码块](docs/demo-markdown-fold.png)
+![展开的 Markdown 折叠块，里面包含普通代码块](docs/demo-markdown-fold.zh.png)
 
 ### 代码块内局部折叠：同一组标签写在代码块里
 
@@ -145,17 +145,17 @@ $ echo $?
 
 在 Live Preview 中，代码块折叠的标题栏右侧还有一个铅笔按钮 **编辑折叠源码**，折叠或展开状态都可以使用。点击后会临时显示这个折叠块的 `<details>` / `<summary>` 原始源码，并选中 `<summary>` 中的标题文字：直接输入即可替换标题，也可以点击标签修改 `<details>` 的属性。把光标移出折叠区域后，会按修改后的内容重新渲染。
 
-![代码块折叠标题栏中的“编辑折叠源码”铅笔按钮](docs/edit-fold-source.png)
+![代码块折叠标题栏中的“编辑折叠源码”铅笔按钮](docs/edit-fold-source.zh.png)
 
-![鼠标悬浮在展开区域上时，标题栏右侧显示折叠按钮](docs/hover-collapse.png)
+![鼠标悬浮在展开区域上时，标题栏右侧显示折叠按钮](docs/hover-collapse.zh.png)
 
-![阅读视图中悬浮在展开区域上时，标题栏右侧也会显示折叠按钮](docs/reading-hover-collapse.png)
+![阅读视图中悬浮在展开区域上时，标题栏右侧也会显示折叠按钮](docs/reading-hover-collapse.zh.png)
 
 对于超过一屏的长折叠，当标题栏已经滚出视野、而展开的正文仍在屏幕内时，阅读视图和 Live Preview 都会在页面显示内容的顶部固定显示一个 **折叠** 按钮（英文界面为 **Collapse**），并紧贴折叠区域的右边框。Live Preview 的边框会在每一行正文上连续绘制，滚动到长折叠的任意位置都不会中断；阅读视图使用 `<details>` 自带的边框。标题栏重新进入视野后，浮动按钮会自动隐藏。
 
-![长折叠滚动到较深处时，Collapse 按钮固定在可见内容顶部并紧贴右边框](docs/long-fold-collapse.png)
+![长折叠滚动到较深处时，折叠按钮固定在可见内容顶部并紧贴右边框](docs/long-fold-collapse.zh.png)
 
-![阅读视图中长折叠滚动到较深处时，浮动折叠按钮固定在可见内容顶部](docs/reading-long-fold-collapse.png)
+![阅读视图中长折叠滚动到较深处时，浮动折叠按钮固定在可见内容顶部](docs/reading-long-fold-collapse.zh.png)
 
 | 写法 | 作用 |
 | --- | --- |
@@ -196,7 +196,7 @@ $ echo $?
 | 自动补全折叠框架 / Auto-complete the fold skeleton | 开 | 在源码模式或 Live Preview 中，当一行只包含 `<details>` 或 `<details open>` 时，自动补全为带 `<summary></summary>`、正文空行和 `</details>` 的完整框架，并把光标放进 `<summary>`；保留缩进和属性，代码块内同样有效。关闭只禁用自动触发，补全命令仍可用 |
 | 粘贴长内容后提示折叠 / Suggest a fold after pasting long content | 开 | 一次粘贴达到 8 行或 500 个字符后，显示带 **折叠这段** 按钮的提示；点击后只把新粘贴的文本包成折叠块。在围栏代码块内会生成紧凑的代码块内折叠。关闭只隐藏提示，命令仍可用 |
 
-![Foldable Content 设置页](docs/settings.png)
+![Foldable Content 设置页](docs/settings.zh.png)
 
 ### 复制与命令
 
@@ -233,7 +233,7 @@ $ echo $?
 
 下表记录 0.6.x 改进在 **Obsidian 1.16.2** 上实际检查过的组合。“支持”指该视图里能展开和收起。容器内折叠与嵌套折叠现在也会应用插件的折叠卡片样式和悬停“折叠”按钮；记住和持久化的状态目前仅覆盖顶层正文折叠与代码块折叠。
 
-![Live Preview 中块引用、Callout 和列表内的正文折叠，列表标记与缩进保持完整](docs/container-folds-lp.jpg)
+![Live Preview 中块引用、Callout 和列表内的正文折叠，列表标记与缩进保持完整](docs/container-folds-lp.zh.jpg)
 
 | 放置位置 | 阅读视图 | Live Preview |
 | --- | --- | --- |
