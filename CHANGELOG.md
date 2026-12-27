@@ -2,6 +2,12 @@
 
 All notable changes to Foldable Content. The latest released version is 0.6.0.
 
+## Unreleased
+
+- Add **Paste clipboard text as a fold block**: read the clipboard when the command runs, replace the selection or insert at the cursor, and use compact code-block fold tags when the target is inside a fenced code block.
+- Add **Suggest a fold after pasting long content** (on by default): after a paste of at least 8 lines or 500 characters, show a **Fold this** notice for about 12 seconds. Clicking it wraps only the pasted text and preserves the surrounding content; if the note changes first, it refuses to insert a fold.
+- Add 5 clipboard-helper and snippet tests; 61 unit tests.
+
 ## 0.6.0 — 2026-12-26
 
 - Add a continuous-integration workflow for Node 22 that type-checks, tests, runs the parser benchmark, builds, packages, and uploads the packaged plugin.

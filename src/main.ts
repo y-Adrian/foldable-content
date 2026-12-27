@@ -7,17 +7,22 @@ import {
   loadPrism,
   setIcon,
 } from "obsidian";
+import type { Editor } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import {
   buildFoldSnippet,
   detailsSkeleton,
+  findPastedRange,
   formatMeta,
+  isLineInFencedCode,
+  isolateFoldInsertion,
   makeCodeFoldKey,
   makeProseFoldKey,
   normaliseCodeSource,
   normaliseLanguage,
   parseCodeBlock,
   scanProseFolds,
+  shouldSuggestFoldForPaste,
   skeletonCursorPosition,
   type CodeBlockPart,
 } from "./core";
@@ -87,6 +92,9 @@ function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
   if (typeof record.showLineCount === "boolean") loaded.showLineCount = record.showLineCount;
   if (typeof record.showCopyButton === "boolean") loaded.showCopyButton = record.showCopyButton;
   if (typeof record.autoComplete === "boolean") loaded.autoComplete = record.autoComplete;
+  if (typeof record.suggestFoldOnPaste === "boolean") {
+    loaded.suggestFoldOnPaste = record.suggestFoldOnPaste;
+  }
   return loaded;
 }
 
@@ -153,6 +161,22 @@ export default class FoldableDetailsPlugin extends Plugin {
         this.scheduleReadingFoldOverlayRefresh();
       }),
     );
+    this.registerEvent(
+      this.app.workspace.on("editor-paste", (evt, editor) => {
+        if (evt.defaultPrevented || !this.settings.suggestFoldOnPaste) return;
+        const clipboardText = evt.clipboardData?.getData("text/plain") ?? "";
+        if (!shouldSuggestFoldForPaste(clipboardText)) return;
+
+        const beforeValue = editor.getValue();
+        const fromOffset = editor.posToOffset(editor.getCursor("from"));
+        const filePath = this.app.workspace.getActiveFile()?.path ?? null;
+        // Let Obsidian's default paste finish before measuring what changed.
+        window.setTimeout(() => {
+          if (this.app.workspace.getActiveFile()?.path !== filePath) return;
+          this.offerPasteFold(editor, clipboardText, beforeValue, fromOffset);
+        }, 0);
+      }),
+    );
 
     // Enabling a community plugin does not re-render a preview that is already
     // on screen. Once the workspace is ready, render mounted reading views
@@ -179,6 +203,39 @@ export default class FoldableDetailsPlugin extends Plugin {
           initialOpen: this.settings.defaultOpen,
         });
         editor.replaceSelection(snippet);
+      },
+    });
+
+    this.addCommand({
+      id: "paste-clipboard-as-fold",
+      name: t(
+        "将剪贴板内容粘贴为折叠块",
+        "Paste clipboard text as a fold block",
+      ),
+      editorCallback: async (editor) => {
+        let clipboardText: string;
+        try {
+          clipboardText = await navigator.clipboard.readText();
+        } catch {
+          new Notice(
+            t(
+              "无法读取剪贴板，请在系统设置中允许 Obsidian 访问剪贴板。",
+              "Could not read the clipboard. Allow Obsidian to access the clipboard in your system settings.",
+            ),
+          );
+          return;
+        }
+        if (clipboardText.trim().length === 0) {
+          new Notice(
+            t("剪贴板里没有可插入的文本。", "There is no text on the clipboard to insert."),
+          );
+          return;
+        }
+
+        const value = editor.getValue();
+        const start = editor.posToOffset(editor.getCursor("from"));
+        const end = editor.posToOffset(editor.getCursor("to"));
+        this.replaceRangeWithFold(editor, clipboardText, start, end, value);
       },
     });
 
@@ -243,6 +300,95 @@ export default class FoldableDetailsPlugin extends Plugin {
       name: t("折叠全部折叠区域", "Collapse all fold regions"),
       callback: () => this.setAllFolds(false),
     });
+  }
+
+  /**
+   * After a normal paste, offer a one-click way to fold the newly inserted
+   * text. Nothing in the note is changed until the user clicks the prompt.
+   */
+  private offerPasteFold(
+    editor: Editor,
+    clipboardText: string,
+    beforeValue: string,
+    fromOffset: number,
+  ): void {
+    const afterValue = editor.getValue();
+    if (afterValue === beforeValue) return;
+
+    const normalisedClipboard = clipboardText.replace(/\r\n?/g, "\n");
+    const seeded =
+      afterValue.slice(fromOffset, fromOffset + normalisedClipboard.length) ===
+      normalisedClipboard
+        ? { start: fromOffset, end: fromOffset + normalisedClipboard.length }
+        : findPastedRange(beforeValue, afterValue);
+    if (!seeded) return;
+
+    const pastedText = afterValue.slice(seeded.start, seeded.end);
+    if (!shouldSuggestFoldForPaste(pastedText)) return;
+
+    const fragment = document.createDocumentFragment();
+    const wrapper = document.createElement("div");
+    wrapper.className = "fd-paste-fold-prompt";
+    const message = document.createElement("span");
+    message.textContent = t("已粘贴长内容。", "Long text pasted.");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "fd-paste-fold";
+    button.textContent = t("折叠这段", "Fold this");
+    wrapper.append(message, button);
+    fragment.append(wrapper);
+
+    const notice = new Notice(fragment, 12000);
+    button.addEventListener("click", () => {
+      if (editor.getValue() !== afterValue) {
+        notice.hide();
+        new Notice(
+          t(
+            "内容已变化，未插入折叠块。",
+            "The note changed, so the fold was not inserted.",
+          ),
+          4000,
+        );
+        return;
+      }
+      notice.hide();
+      this.replaceRangeWithFold(
+        editor,
+        pastedText,
+        seeded.start,
+        seeded.end,
+        afterValue,
+      );
+    });
+  }
+
+  /**
+   * Insert clipboard/selected text as a fold. Text pasted while already inside
+   * a fenced code block becomes a code fold, without adding a blank body line.
+   */
+  private replaceRangeWithFold(
+    editor: Editor,
+    text: string,
+    start: number,
+    end: number,
+    value: string,
+  ): void {
+    const line = value.slice(0, start).split("\n").length - 1;
+    const inCode = isLineInFencedCode(value, line);
+    const snippet = buildFoldSnippet(text, t("粘贴内容", "Pasted content"), {
+      initialOpen: this.settings.defaultOpen,
+      blankAfterSummary: !inCode,
+    });
+    const before = value.slice(0, start);
+    const after = value.slice(end);
+    const insertion = isolateFoldInsertion(snippet, before, after);
+
+    editor.replaceRange(
+      insertion,
+      editor.offsetToPos(start),
+      editor.offsetToPos(end),
+    );
+    new Notice(t("已插入折叠块。", "Fold block inserted."), 2000);
   }
 
   private setAllFolds(open: boolean): void {

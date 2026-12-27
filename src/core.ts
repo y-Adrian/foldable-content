@@ -821,7 +821,12 @@ function summaryTitle(value: string, fallback: string): string {
 export function buildFoldSnippet(
   selected: string,
   title: string,
-  options: { placeholder?: string; initialOpen?: boolean } = {},
+  options: {
+    placeholder?: string;
+    initialOpen?: boolean;
+    /** Markdown needs a blank line after the summary before block content. */
+    blankAfterSummary?: boolean;
+  } = {},
 ): string {
   const cleanTitle = summaryTitle(title, DEFAULT_TITLES.fold);
   const chosen =
@@ -833,7 +838,10 @@ export function buildFoldSnippet(
     options.initialOpen === true ? "<details open>" : "<details>",
     `<summary>${cleanTitle}</summary>`,
   ];
-  if (body.length > 0) lines.push("", body);
+  if (body.length > 0) {
+    if (options.blankAfterSummary !== false) lines.push("");
+    lines.push(body);
+  }
   lines.push("</details>");
   return lines.join("\n");
 }
@@ -841,6 +849,72 @@ export function buildFoldSnippet(
 export function countLines(source: string): number {
   if (source.length === 0) return 0;
   return source.split(/\r\n|\r|\n/).length;
+}
+
+/** A pasted block this size is likely to hurt the readability of a tutorial. */
+export const PASTE_FOLD_MIN_LINES = 8;
+export const PASTE_FOLD_MIN_CHARS = 500;
+
+/** Whether pasted text is long enough to offer turning it into a fold. */
+export function shouldSuggestFoldForPaste(source: string): boolean {
+  const text = source.replace(/\r\n?/g, "\n").trim();
+  if (text.length === 0) return false;
+  return (
+    countLines(text) >= PASTE_FOLD_MIN_LINES ||
+    text.length >= PASTE_FOLD_MIN_CHARS
+  );
+}
+
+/**
+ * Locate the text that changed between the editor snapshots before and after
+ * a paste. Callers should prefer their known insertion offset when the
+ * pasted text also occurred before: a plain diff cannot disambiguate repeated
+ * text in all cases.
+ */
+export function findPastedRange(
+  before: string,
+  after: string,
+): { start: number; end: number } | null {
+  if (before === after) return null;
+
+  let prefix = 0;
+  const commonLimit = Math.min(before.length, after.length);
+  while (prefix < commonLimit && before[prefix] === after[prefix]) prefix += 1;
+
+  let suffix = 0;
+  const remaining = Math.min(before.length - prefix, after.length - prefix);
+  while (
+    suffix < remaining &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+
+  const start = prefix;
+  const end = after.length - suffix;
+  return end > start ? { start, end } : null;
+}
+
+/**
+ * Keep generated `<details>` / `</details>` lines standalone when the inserted
+ * block replaces a selection with surrounding text on the same line.
+ */
+export function isolateFoldInsertion(
+  snippet: string,
+  before: string,
+  after: string,
+): string {
+  const prefix = before.length > 0 && !before.endsWith("\n") ? "\n" : "";
+  const suffix = after.length > 0 && !after.startsWith("\n") ? "\n" : "";
+  return `${prefix}${snippet}${suffix}`;
+}
+
+/** True when a document line, including its fences, is fenced code. */
+export function isLineInFencedCode(documentText: string, line: number): boolean {
+  if (!Number.isInteger(line) || line < 0) return false;
+  return scanFencedCodeBlocks(documentText).some(
+    (block) => line >= block.openLine && line <= block.closeLine,
+  );
 }
 
 export function hashText(input: string): string {

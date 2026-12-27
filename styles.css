@@ -688,3 +688,42 @@ details.fd-lp-prose > summary .fd-fold-collapse,
     min-height: 32px;
   }
 }
+
+/* After a long paste, this prompt lives inside an Obsidian Notice. The note is
+   untouched until the user explicitly presses the button. */
+.fd-paste-fold-prompt {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.fd-paste-fold {
+  background: var(--interactive-accent);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-s, 5px);
+  color: var(--text-on-accent);
+  cursor: pointer;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.fd-paste-fold:hover {
+  background: var(--interactive-accent-hover);
+  border-color: var(--interactive-accent-hover);
+}
+
+.fd-paste-fold:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .fd-paste-fold {
+    min-height: 32px;
+    padding: 6px 12px;
+  }
+}

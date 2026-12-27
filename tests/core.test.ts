@@ -6,7 +6,10 @@ import {
   buildFoldSnippet,
   countLines,
   detailsSkeleton,
+  findPastedRange,
   formatMeta,
+  isLineInFencedCode,
+  isolateFoldInsertion,
   makeCodeFoldKey,
   makeStateKey,
   normaliseCodeSource,
@@ -17,6 +20,7 @@ import {
   scanListProseBlocks,
   scanProseFolds,
   scanQuotedProseBlocks,
+  shouldSuggestFoldForPaste,
   skeletonCursorPosition,
   summaryTitleRange,
 } from "../src/core";
@@ -459,6 +463,72 @@ describe("buildFoldSnippet", () => {
     expect(buildFoldSnippet("x", "   ")).toBe(
       "<details>\n<summary>details</summary>\n\nx\n</details>",
     );
+  });
+
+  it("can omit the blank line after the summary for a code-block fold", () => {
+    const snippet = buildFoldSnippet("echo hi", "Output", {
+      blankAfterSummary: false,
+    });
+    expect(snippet).toBe(
+      "<details>\n<summary>Output</summary>\necho hi\n</details>",
+    );
+    expect(parseCodeBlock(snippet)).toMatchObject({
+      foldCount: 1,
+      cleanedSource: "echo hi",
+    });
+  });
+});
+
+describe("clipboard paste helpers", () => {
+  it("suggests a fold for text with at least 8 lines or 500 characters", () => {
+    expect(shouldSuggestFoldForPaste("")).toBe(false);
+    expect(shouldSuggestFoldForPaste("  \n\t")).toBe(false);
+    expect(shouldSuggestFoldForPaste("one\ntwo")).toBe(false);
+    expect(shouldSuggestFoldForPaste(Array(7).fill("x").join("\n"))).toBe(false);
+    expect(shouldSuggestFoldForPaste(Array(8).fill("x").join("\n"))).toBe(true);
+    expect(shouldSuggestFoldForPaste("x".repeat(499))).toBe(false);
+    expect(shouldSuggestFoldForPaste("x".repeat(500))).toBe(true);
+    expect(shouldSuggestFoldForPaste("one\r\ntwo\r\nthree\r\nfour\r\nfive\r\nsix\r\nseven\r\neight")).toBe(
+      true,
+    );
+  });
+
+  it("finds an insertion or a selection replacement by its difference", () => {
+    expect(findPastedRange("abcdef", "abcHELLOdef")).toEqual({
+      start: 3,
+      end: 8,
+    });
+    expect(findPastedRange("aa old zz", "aa new zz")).toEqual({
+      start: 3,
+      end: 6,
+    });
+    expect(findPastedRange("same", "same")).toBeNull();
+    expect(findPastedRange("abc", "abc")).toBeNull();
+  });
+
+  it("puts the opening and closing fold tags on their own lines", () => {
+    const snippet = "<details>\n<summary>T</summary>\n\nx\n</details>";
+    expect(isolateFoldInsertion(snippet, "Intro", "")).toBe(`\n${snippet}`);
+    expect(isolateFoldInsertion(snippet, "", "Outro")).toBe(`${snippet}\n`);
+    expect(isolateFoldInsertion(snippet, "line\n", "\nnext")).toBe(snippet);
+    expect(isolateFoldInsertion(snippet, "", "\nnext")).toBe(snippet);
+    expect(isolateFoldInsertion(snippet, "line\n", "")).toBe(snippet);
+  });
+
+  it("recognises when the insertion line is inside a fenced code block", () => {
+    const documentText = [
+      "# Note",
+      "```bash",
+      "echo before",
+      "echo after",
+      "```",
+      "outside",
+    ].join("\n");
+    expect(isLineInFencedCode(documentText, 1)).toBe(true);
+    expect(isLineInFencedCode(documentText, 3)).toBe(true);
+    expect(isLineInFencedCode(documentText, 5)).toBe(false);
+    expect(isLineInFencedCode("text only", 0)).toBe(false);
+    expect(isLineInFencedCode(documentText, -1)).toBe(false);
   });
 });
 

@@ -19,6 +19,8 @@ export interface FoldableDetailsSettings {
   showCopyButton: boolean;
   /** Complete a standalone `<details>` opener into an empty fold skeleton. */
   autoComplete: boolean;
+  /** Offer to fold long text after a normal paste in the Markdown editor. */
+  suggestFoldOnPaste: boolean;
 }
 
 export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
   showLineCount: true,
   showCopyButton: true,
   autoComplete: true,
+  suggestFoldOnPaste: true,
 };
 
 export class FoldableDetailsSettingTab extends PluginSettingTab {
@@ -99,6 +102,21 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
             control: { type: "toggle", key: "autoComplete", defaultValue: true },
           },
           {
+            name: t(
+              "粘贴长内容后提示折叠",
+              "Suggest a fold after pasting long content",
+            ),
+            desc: t(
+              "在编辑器中粘贴至少 8 行或 500 个字符的文本后，显示可点击的“折叠这段”提示；不会自动更改内容。也可从命令面板执行“将剪贴板内容粘贴为折叠块”。",
+              "After pasting text with at least 8 lines or 500 characters in the editor, shows a clickable “Fold this” prompt without changing the text automatically. You can also run the Paste clipboard text as a fold block command.",
+            ),
+            control: {
+              type: "toggle",
+              key: "suggestFoldOnPaste",
+              defaultValue: true,
+            },
+          },
+          {
             name: t("折叠语法提示", "Fold syntax reminder"),
             render: (setting) => {
               this.renderHint(setting.settingEl.createDiv({ cls: "fd-settings-hint" }));
@@ -146,6 +164,9 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     if (key === "showLineCount") return this.plugin.settings.showLineCount;
     if (key === "showCopyButton") return this.plugin.settings.showCopyButton;
     if (key === "autoComplete") return this.plugin.settings.autoComplete;
+    if (key === "suggestFoldOnPaste") {
+      return this.plugin.settings.suggestFoldOnPaste;
+    }
     return undefined;
   }
 
@@ -157,6 +178,9 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     else if (key === "showLineCount") this.plugin.settings.showLineCount = value;
     else if (key === "showCopyButton") this.plugin.settings.showCopyButton = value;
     else if (key === "autoComplete") this.plugin.settings.autoComplete = value;
+    else if (key === "suggestFoldOnPaste") {
+      this.plugin.settings.suggestFoldOnPaste = value;
+    }
     else return;
     if (key === "rememberState" && !value) this.plugin.clearRememberedState();
     await this.plugin.saveSettings();
@@ -269,6 +293,24 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
           this.plugin.refreshPreviews();
         }),
+      );
+
+    new Setting(containerEl)
+      .setName(t("粘贴长内容后提示折叠", "Suggest a fold after pasting long content"))
+      .setDesc(
+        t(
+          "在编辑器中粘贴至少 8 行或 500 个字符的文本后，显示可点击的“折叠这段”提示；不会自动更改内容。也可从命令面板执行“将剪贴板内容粘贴为折叠块”。",
+          "After pasting text with at least 8 lines or 500 characters in the editor, shows a clickable “Fold this” prompt without changing the text automatically. You can also run the Paste clipboard text as a fold block command.",
+        ),
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.suggestFoldOnPaste)
+          .onChange(async (value) => {
+            this.plugin.settings.suggestFoldOnPaste = value;
+            await this.plugin.saveSettings();
+            this.plugin.refreshPreviews();
+          }),
       );
 
     this.renderHint(containerEl.createDiv({ cls: "fd-settings-hint" }));

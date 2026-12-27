@@ -11,6 +11,7 @@
 - **Fold prose:** write `<details>`, `<summary>Title</summary>`, and `</details>` directly in a note. No `>` prefix on every line and no outer code fence are needed. Lists, tables, math, images, callouts, and ordinary code blocks work inside.
 - **Fold part of a code block:** put the same tags inside a normal fenced code block, around only the lines you want to hide. The rest of the code block remains visible; the whole block does not become a fold. Both Reading view and Live Preview are supported.
 - **Complete the fold skeleton:** finish typing a line containing only `<details>` or `<details open>` in Source mode or Live Preview, and the plugin fills in `<summary></summary>`, a blank body line, and `</details>` for you. The command also has a default shortcut: ⌘H on macOS or Ctrl+H on Windows/Linux.
+- **Fold pasted content in one click:** after a long paste, a short-lived notice offers **Fold this**. It wraps only the pasted text, in a prose fold or a compact code-block fold depending on where you paste. The command **Paste clipboard text as a fold block** does the same thing directly from the command palette.
 - **Folds in a blockquote, Callout, or list:** a prose fold placed inside one of these containers now follows the container's formatting in both views. In Live Preview the whole container is rendered from source so quote prefixes, Callout styling, list markers, and indentation stay intact; a hover pencil reveals the source.
 - **Open or close everything:** use **Foldable Content: Expand all fold regions** or **Collapse all fold regions** in the command palette. Turn on **Restore fold state after restart** to remember plugin-managed fold choices between Obsidian sessions.
 - **Clear copy actions:** in Reading view the block button is labelled **Copy full code** and includes folded lines; in Live Preview the collapsed fold header's button is labelled **Copy folded content** and copies only the hidden lines. It hides when the fold is expanded.
@@ -82,6 +83,14 @@ systemctl cat demo-api
 ```
 
 Indentation and attributes are preserved, and the same completion works inside fenced code blocks. It does not run on inline `<details>` text or on an already completed tag. Turn it off with **Settings → Foldable Content → Auto-complete the fold skeleton**; this disables only the automatic trigger, not the command.
+
+### Paste long content into a fold
+
+When you paste at least **8 lines or 500 characters**, a notice appears for about 12 seconds with a **Fold this** button. Clicking it wraps only the text that was just pasted inside `<details>` / `<summary>` / `</details>`, leaving the text before and after it untouched. The default title is `Pasted content` (`粘贴内容` in Chinese UI). If you change the note after the notice appears, the action refuses to guess and tells you the content changed.
+
+The same operation is available immediately as **Foldable Content: Paste clipboard text as a fold block**. It reads the clipboard when you run it, replaces the current selection when there is one, or inserts at the cursor otherwise. When the insertion point is inside a fenced code block, the generated fold is a code-block fold and omits the extra blank line after `<summary>` so the code block stays valid. The command has no default shortcut.
+
+Turn the offer off with **Settings → Foldable Content → Suggest a fold after pasting long content**. The command remains available. The suggestion never changes the note until you click **Fold this**.
 
 ### Keyboard shortcuts
 
@@ -179,6 +188,7 @@ Open **Settings → Foldable Content**:
 | Show language and line count | On | Shows `bash · 11 lines`, `JSON · 9 lines`, etc. on the right of a collapsed code-fold header. Hidden when expanded so the code area stays continuous |
 | Show code copy button | On | In Reading view, the block copy button copies the full code, including hidden lines. In Live Preview, the collapsed fold header's button copies only its folded content; it is hidden when expanded |
 | Auto-complete the fold skeleton | On | When a line in Source mode or Live Preview contains only `<details>` or `<details open>`, complete it to a full fold with `<summary></summary>`, a blank body line, and `</details>`. The cursor lands inside the summary. Preserves indentation and attributes, and works in fenced code blocks. Turning it off disables only the automatic trigger; the command still works |
+| Suggest a fold after pasting long content | On | After a paste of at least 8 lines or 500 characters, show a notice with a **Fold this** button. Clicking wraps only the newly pasted text in a fold. The generated fold is compact inside a fenced code block. Turning this off hides the offer; the command remains available |
 
 ![Foldable Content settings](docs/settings.png)
 
@@ -188,6 +198,7 @@ Open **Settings → Foldable Content**:
 - In **Live Preview**, the copy button on a collapsed fold header copies only the **folded code lines** (without tags or the `<summary>` line). It is hidden when the fold is expanded so the code area stays continuous. Neither folding nor copying modifies the note source.
 - The command palette contains **Foldable Content: Wrap selection in a fold block** (default: ⇧⌘H on macOS, Ctrl+Shift+H on Windows/Linux). With a Markdown selection, it preserves the selection and wraps it in `<details>` / `<summary>` / `</details>`, without adding `>` to every line or putting prose inside a code fence. With no selection, it inserts a fold containing placeholder text. The default open/closed state follows the “Expand folds by default” setting.
 - It also contains **Foldable Content: Complete the fold skeleton** (default: ⌘H on macOS, Ctrl+H on Windows/Linux). On a standalone `<details>` or `<details open>` line it completes that line in place; with a text selection it inserts a blank skeleton in place of the selection; otherwise it inserts a skeleton at the cursor. It works even when automatic completion is off.
+- **Foldable Content: Paste clipboard text as a fold block** reads the clipboard when executed, wraps the current selection (or inserts at the cursor when there is no selection), and uses code-block fold tags when the insertion point is inside a fenced code block. It has no default shortcut.
 - Manual fold state is never written into the note. With “Remember fold state for this session” on (default), plugin-managed prose and code folds keep toggles across re-renders; enable “Restore fold state after restart” to persist them in plugin data.
 - **Foldable Content: Expand all fold regions** and **Foldable Content: Collapse all fold regions** act on every fold currently loaded in the active note, in either view. In Reading view, scroll the note if a fold has not been loaded yet.
 - Reassign or clear either default in **Settings → Hotkeys** (search for **Foldable Content**). The command labels follow Obsidian's interface language; see [Keyboard shortcuts](#keyboard-shortcuts) for conflict notes.
@@ -259,7 +270,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 56 unit tests
+npm test             # 61 unit tests
 npm run check        # TypeScript type check
 npm run benchmark    # parser timings and a generous regression budget
 npm run build        # writes main.js to the project root
