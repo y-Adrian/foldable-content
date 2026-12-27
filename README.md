@@ -20,7 +20,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.6.0.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.6.1.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -30,7 +30,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.6.0.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.6.1.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -42,7 +42,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 Foldable Content is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/foldable-content). Install it from **Settings → Community plugins → Browse**, or open the directory page and choose **Install**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.6.0 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
+Requires Obsidian **1.8.7 or later**. Version 0.6.1 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
 
 ## Usage
 
@@ -225,7 +225,7 @@ Open **Settings → Foldable Content**:
 
 ## Support scope
 
-The table below records the combinations exercised during the 0.6.0 improvement work on Obsidian 1.16.2. "Supported" means the fold opens and closes in that view. Container and nested folds now receive the plugin's fold card styling and hover Collapse affordance; remembered/persisted state is limited to top-level prose and code-block folds.
+The table below records the combinations exercised during the 0.6.x improvement work on Obsidian 1.16.2. "Supported" means the fold opens and closes in that view. Container and nested folds now receive the plugin's fold card styling and hover Collapse affordance; remembered/persisted state is limited to top-level prose and code-block folds.
 
 ![Prose folds inside a blockquote, Callout, and list in Live Preview, with list markers and indentation intact](docs/container-folds-lp.jpg)
 
