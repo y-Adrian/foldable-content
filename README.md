@@ -42,7 +42,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 Foldable Content is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/foldable-content). Install it from **Settings → Community plugins → Browse**, or open the directory page and choose **Install**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.6.2 was tested on macOS desktop with Obsidian 1.16.2, including line numbers in Live Preview and the Code Block Numbers plugin. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
+Requires Obsidian **1.8.7 or later**. Version 0.6.2 was tested on macOS desktop with Obsidian 1.8.7 (the minimum supported version) and 1.16.2; the 1.16.2 pass also included line numbers in Live Preview and the Code Block Numbers plugin. The 27-check desktop smoke suite passes on both versions. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
 
 ## Usage
 
@@ -270,11 +270,12 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 61 unit tests
+npm test             # 74 unit and DOM tests
 npm run check        # TypeScript type check
 npm run benchmark    # parser timings and a generous regression budget
 npm run build        # writes main.js to the project root
 npm run dev          # watch and rebuild incrementally; reload the plugin in Obsidian
+npm run smoke:obsidian -- --port 9222  # real desktop UI checks; see below
 npm run package      # build, update the demo vault, and write both ZIPs to release/
 ```
 
@@ -290,10 +291,15 @@ src/
   main.ts            Reading view postprocessor, code-fold views, state, copy, and command
   livePreview.ts     CodeMirror extension for Live Preview folds and state sync
 styles.css            Reading view and Live Preview styles
-tests/core.test.ts    Unit tests
+tests/core.test.ts    Parser, i18n, and command-helper tests
+tests/settings.test.ts   Settings-data parsing tests
+tests/fold-dom.test.ts   DOM tests (happy-dom)
+tests/obsidian-stub.ts   Minimal Obsidian module stub for Vitest
+tests/fixtures/obsidian-smoke/   Markdown fixtures for the desktop smoke check
 examples/demo-vault   Demo vault that can be opened directly
 scripts/package.mjs   Dependency-free ZIP packaging script
 scripts/benchmark.mjs Reproducible parser benchmark (also run in CI)
+scripts/obsidian-smoke.mjs   Desktop-reading smoke check over the DevTools Protocol
 scripts/make-comparison.mjs   Generate the localized before/after illustration SVGs
 docs/                 README screenshots
 RELEASING.md          Checklist for GitHub and Obsidian community directory releases
@@ -301,6 +307,35 @@ CHANGELOG.md          English release history
 CHANGELOG.zh.md       Chinese release history
 .github/workflows/ci.yml   CI: type-check, test, benchmark, build, and package
 ```
+
+### Tests
+
+`npm test` runs 74 Vitest tests: parser and helper coverage, settings-data parsing,
+and happy-dom tests for the shared fold DOM helpers. CI runs the unit tests, the parser
+benchmark, the type check, the build, and the packaging check on every push and pull request.
+
+For the actual Obsidian UI, `npm run smoke:obsidian` drives a running desktop Obsidian over
+the Chrome DevTools Protocol. It exercises 27 checks across Reading view, Live Preview,
+nested folds, container folds, blockquoted code folds, bulk commands, and the settings tab.
+It creates a temporary `Foldable Smoke/` folder in the active vault and removes it when
+finished, so **use a disposable vault**.
+
+1. Run `npm run build`, then copy `main.js`, `manifest.json`, and `styles.css` into the
+   test vault's `.obsidian/plugins/foldable-content/` folder.
+2. Open that vault with the community plugin enabled. On macOS, start Obsidian with a
+   debugging port and an isolated profile, for example:
+
+   ```bash
+   /Applications/Obsidian.app/Contents/MacOS/Obsidian \
+     --remote-debugging-port=9222 --user-data-dir=/tmp/foldable-smoke-profile
+   ```
+
+3. Keep the Obsidian window visible and in front (Reading view renders lazily), then run
+   `npm run smoke:obsidian -- --port 9222`. `OBSIDIAN_DEBUG_PORT` works too.
+
+The smoke script prints each passed check and exits non-zero on the first failure. It was
+verified on macOS desktop with Obsidian 1.8.7 and 1.16.2; the broader support matrix still
+relies on the version-specific checks described under Support scope.
 
 ### Performance
 

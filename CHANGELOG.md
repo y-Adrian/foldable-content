@@ -2,6 +2,12 @@
 
 All notable changes to Foldable Content. The latest released version is 0.6.2.
 
+## Unreleased
+
+- Add a reusable desktop smoke suite, `npm run smoke:obsidian`: 27 checks across Reading view, Live Preview, nested and container folds, blockquoted code folds, bulk commands, and the settings tab. It was verified on Obsidian 1.8.7 and 1.16.2.
+- Add happy-dom tests for the shared fold DOM helpers and settings-data parsing tests, and make stored fold-state parsing tolerant of malformed entries. The unit suite now has 74 tests.
+- Document the desktop smoke workflow and the tested Obsidian versions in both READMEs.
+
 ## 0.6.2 — 2026-12-28
 
 - Documentation-only release: refresh and localize the README screenshots. The English README now uses English screenshots, while the Chinese README uses its own `.zh` screenshots; the demos show the current 0.6.1 interface and settings.

@@ -37,6 +37,8 @@ import { LivePreviewController } from "./livePreview";
 import {
   DEFAULT_SETTINGS,
   FoldableDetailsSettingTab,
+  readStoredFoldStates,
+  readStoredSettings,
   type FoldableDetailsSettings,
 } from "./settings";
 
@@ -80,22 +82,6 @@ function appendPrismTokens(parent: HTMLElement, content: PrismTokenContent): voi
   else if (Array.isArray(content.alias)) classes.push(...content.alias);
   const span = parent.createSpan({ cls: classes });
   appendPrismTokens(span, content.content);
-}
-
-function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
-  if (typeof value !== "object" || value === null) return {};
-  const record = value as Record<string, unknown>;
-  const loaded: Partial<FoldableDetailsSettings> = {};
-  if (typeof record.defaultOpen === "boolean") loaded.defaultOpen = record.defaultOpen;
-  if (typeof record.rememberState === "boolean") loaded.rememberState = record.rememberState;
-  if (typeof record.persistState === "boolean") loaded.persistState = record.persistState;
-  if (typeof record.showLineCount === "boolean") loaded.showLineCount = record.showLineCount;
-  if (typeof record.showCopyButton === "boolean") loaded.showCopyButton = record.showCopyButton;
-  if (typeof record.autoComplete === "boolean") loaded.autoComplete = record.autoComplete;
-  if (typeof record.suggestFoldOnPaste === "boolean") {
-    loaded.suggestFoldOnPaste = record.suggestFoldOnPaste;
-  }
-  return loaded;
 }
 
 interface ReadingFoldState {
@@ -418,16 +404,9 @@ export default class FoldableDetailsPlugin extends Plugin {
     const stored: unknown = await this.loadData();
     this.settings = { ...DEFAULT_SETTINGS, ...readStoredSettings(stored) };
     this.openStates.clear();
-    if (
-      this.settings.persistState &&
-      typeof stored === "object" &&
-      stored !== null
-    ) {
-      const foldStates = (stored as Record<string, unknown>).foldStates;
-      if (typeof foldStates === "object" && foldStates !== null) {
-        for (const [key, value] of Object.entries(foldStates)) {
-          if (typeof value === "boolean") this.openStates.set(key, value);
-        }
+    if (this.settings.persistState) {
+      for (const [key, value] of Object.entries(readStoredFoldStates(stored))) {
+        this.openStates.set(key, value);
       }
     }
   }

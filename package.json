@@ -19,11 +19,13 @@
     "test:watch": "vitest",
     "check": "tsc --noEmit",
     "benchmark": "node scripts/benchmark.mjs",
+    "smoke:obsidian": "node scripts/obsidian-smoke.mjs",
     "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
+    "happy-dom": "^20.14.6",
     "obsidian": "^1.16.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

@@ -33,6 +33,43 @@ export const DEFAULT_SETTINGS: FoldableDetailsSettings = {
   suggestFoldOnPaste: true,
 };
 
+/**
+ * Keep only well-formed boolean settings from plugin data. Unknown keys and
+ * values changed by hand (or by an older/newer plugin version) are ignored so
+ * a malformed `data.json` can never disable a feature by accident.
+ */
+export function readStoredSettings(value: unknown): Partial<FoldableDetailsSettings> {
+  if (typeof value !== "object" || value === null) return {};
+  const record = value as Record<string, unknown>;
+  const loaded: Partial<FoldableDetailsSettings> = {};
+  if (typeof record.defaultOpen === "boolean") loaded.defaultOpen = record.defaultOpen;
+  if (typeof record.rememberState === "boolean") loaded.rememberState = record.rememberState;
+  if (typeof record.persistState === "boolean") loaded.persistState = record.persistState;
+  if (typeof record.showLineCount === "boolean") loaded.showLineCount = record.showLineCount;
+  if (typeof record.showCopyButton === "boolean") loaded.showCopyButton = record.showCopyButton;
+  if (typeof record.autoComplete === "boolean") loaded.autoComplete = record.autoComplete;
+  if (typeof record.suggestFoldOnPaste === "boolean") {
+    loaded.suggestFoldOnPaste = record.suggestFoldOnPaste;
+  }
+  return loaded;
+}
+
+/**
+ * Extract persisted fold-open choices. Only boolean entries are trusted;
+ * anything else is a corrupt or foreign value and is skipped.
+ */
+export function readStoredFoldStates(value: unknown): Record<string, boolean> {
+  if (typeof value !== "object" || value === null) return {};
+  if (!Object.prototype.hasOwnProperty.call(value, "foldStates")) return {};
+  const foldStates = (value as Record<string, unknown>).foldStates;
+  if (typeof foldStates !== "object" || foldStates === null) return {};
+  const states: Record<string, boolean> = {};
+  for (const [key, open] of Object.entries(foldStates)) {
+    if (typeof open === "boolean") states[key] = open;
+  }
+  return states;
+}
+
 export class FoldableDetailsSettingTab extends PluginSettingTab {
   constructor(
     app: App,

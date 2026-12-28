@@ -48,7 +48,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 Foldable Content 已在 [Obsidian 社区目录](https://community.obsidian.md/plugins/foldable-content) 上架。可以在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装，或打开目录页点击 **Install**。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.6.2 已在 macOS 桌面版 **1.16.2** 上实际验证（包括 Live Preview 的行号显示和 Code Block Numbers 插件）。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
+要求 Obsidian **1.8.7 或更高版本**。v0.6.2 已在 macOS 桌面版的最低支持版本 **1.8.7** 和 **1.16.2** 上实际验证；1.16.2 的检查还包括 Live Preview 的行号显示和 Code Block Numbers 插件。27 项桌面冒烟检查在两个版本上均通过。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
 
 ## 用法
 
@@ -272,11 +272,12 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 61 项单元测试
+npm test             # 74 项单元与 DOM 测试
 npm run check        # TypeScript 类型检查
 npm run benchmark    # 解析器耗时与宽松的回归预算
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）
+npm run smoke:obsidian -- --port 9222  # 真实桌面界面检查，见下文
 npm run package      # 构建 + 更新演示仓库 + 写入 release/ 压缩包
 ```
 
@@ -292,10 +293,15 @@ src/
   main.ts            阅读视图后处理器、代码块折叠视图、展开状态、复制和执行命令
   livePreview.ts     Live Preview 的 CodeMirror 扩展：正文与代码块内折叠、状态同步
 styles.css           折叠样式（阅读视图、Live Preview）
-tests/core.test.ts   单元测试
+tests/core.test.ts   解析器、国际化与命令辅助函数测试
+tests/settings.test.ts   设置数据读取测试
+tests/fold-dom.test.ts   DOM 测试（happy-dom）
+tests/obsidian-stub.ts   Vitest 使用的最小 Obsidian 模块桩
+tests/fixtures/obsidian-smoke/   桌面冒烟检查使用的 Markdown 样例
 examples/demo-vault  可直接打开的示例仓库
 scripts/package.mjs  无第三方依赖的 zip 打包脚本
 scripts/benchmark.mjs 可复现的解析器基准（CI 也会运行）
+scripts/obsidian-smoke.mjs   通过 DevTools 协议驱动真实桌面阅读界面的冒烟检查
 scripts/make-comparison.mjs  生成中英文折叠前后对比图的 SVG 源文件
 docs/                README 截图
 RELEASING.md         发布到 GitHub 与 Obsidian 社区目录的清单
@@ -303,6 +309,32 @@ CHANGELOG.md         英文版本历史
 CHANGELOG.zh.md      中文版本历史
 .github/workflows/ci.yml   持续集成：类型检查、测试、基准测试、构建与打包
 ```
+
+### 测试
+
+`npm test` 现在有 74 项 Vitest 测试：解析器和辅助函数、设置数据读取，以及使用 happy-dom
+的折叠 DOM 共享辅助函数测试。CI 在每次推送和拉取请求时运行类型检查、单元测试、解析器
+基准、构建与打包检查。
+
+如果要在真实 Obsidian 界面中验证，`npm run smoke:obsidian` 会通过 Chrome DevTools 协议
+驱动正在运行的桌面版 Obsidian。它共执行 27 项检查，覆盖阅读视图、Live Preview、嵌套折叠、
+容器内折叠、块引用中的代码块折叠、批量命令以及设置页。脚本会在当前仓库临时创建 `Foldable Smoke/`
+文件夹，完成后删除，因此**请只在一次性测试仓库中使用**。
+
+1. 先执行 `npm run build`，再把 `main.js`、`manifest.json` 和 `styles.css` 复制到测试仓库的
+   `.obsidian/plugins/foldable-content/`。
+2. 在测试仓库中启用 Foldable Content 社区插件，然后带调试端口启动 Obsidian。macOS 示例：
+
+   ```bash
+   /Applications/Obsidian.app/Contents/MacOS/Obsidian \
+     --remote-debugging-port=9222 --user-data-dir=/tmp/foldable-smoke-profile
+   ```
+
+3. 让 Obsidian 窗口保持可见并位于前台（阅读视图会按需渲染），再执行
+   `npm run smoke:obsidian -- --port 9222`。也可以设置环境变量 `OBSIDIAN_DEBUG_PORT`。
+
+脚本会逐条打印通过的检查，并在第一个失败处返回非零退出码。目前已在 macOS 桌面版的
+Obsidian 1.8.7 和 1.16.2 上验证过；更完整的功能组合仍以下方“当前支持范围”的说明为准。
 
 ### 性能
 

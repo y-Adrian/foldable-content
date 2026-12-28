@@ -16,6 +16,7 @@ npm run package
 - `versions.json` 需要记录每个已发布版本所支持的 `minAppVersion`。
 - `main.js`、`styles.css` 和 `manifest.json` 已更新；演示仓库中的插件文件已同步。
 - README 中的图片和安装包链接可访问。本仓库提交了 `release/` 里的两个 ZIP，并在安装说明中链接它们。
+- 推荐在至少最低支持版本和最新版桌面 Obsidian 上各运行一次真实界面冒烟检查：把本次构建复制到一次性测试仓库，按 README 的 **Tests / 测试** 小节启动调试端口后执行 `npm run smoke:obsidian -- --port 9222`。它需要可见的桌面窗口；详见该小节的说明。
 
 ## 2. GitHub 仓库
 
