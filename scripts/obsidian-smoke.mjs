@@ -294,6 +294,33 @@ async function smokeInPage(fixturesInPage, options) {
     );
     check("Live Preview: expand-all leaves/opens the prose fold", true);
 
+    // Selection-only transactions now reuse the cached scan. Cursor entry into a
+    // fold must still reveal source, and leaving it must restore the widget and
+    // its expanded state (regression guard for the selection-cache optimization).
+    const topEditor = view().editor;
+    const lineOf = (token) => topEditor.getValue().split("\n").findIndex((line) => line.includes(token));
+    topEditor.setCursor({ line: lineOf("Body with **bold**"), ch: 2 });
+    await waitFor("cursor inside prose fold reveals source", () => {
+      return !source().querySelector("details.fd-lp-prose")
+        && source().innerText.includes("Top-level prose fold");
+    });
+    check("Live Preview: cursor inside a prose fold reveals editable source", true);
+    topEditor.setCursor({ line: lineOf("Before the fold."), ch: 2 });
+    await waitFor("cursor outside prose fold restores widget", () => {
+      return source().querySelector("details.fd-lp-prose")?.open === true;
+    });
+    check("Live Preview: leaving a fold restores its still-open widget", true);
+
+    topEditor.setCursor({ line: lineOf("hidden code line one"), ch: 4 });
+    await waitFor("cursor inside code fold reveals source", () => {
+      return source().querySelectorAll(".fd-lp-fold").length === 0
+        && source().innerText.includes("hidden code line two");
+    });
+    check("Live Preview: cursor inside a code fold reveals editable source", true);
+    topEditor.setCursor({ line: lineOf("After the fold."), ch: 2 });
+    await waitFor("cursor outside code fold restores widget", () => source().querySelectorAll(".fd-lp-fold").length >= 1);
+    check("Live Preview: leaving a code fold restores its widget", true);
+
     // ── 3. Nested prose folds in both views ──────────────────────────────────
     await openNote("nested.md", "preview");
     await waitFor("nested Reading folds", () => preview().querySelectorAll("details.fd-reading-prose").length === 2);

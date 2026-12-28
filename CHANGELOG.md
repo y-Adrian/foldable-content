@@ -1,11 +1,11 @@
 # Changelog
 
-All notable changes to Foldable Content. The latest released version is 0.6.2.
+All notable changes to Foldable Content. The latest released version is 0.6.3.
 
-## Unreleased
+## 0.6.3 — 2026-12-28
 
 - Speed up parsing and Live Preview rendering: fold scanners now share one split/comment-mask pass, `scanDocument` finds all fold ranges in a single pass, list-container lookup is linear, and Live Preview no longer rescans the document or rebuilds fold decorations for selection-only changes. The 378 KB mixed benchmark now scans in ~8.4 ms; the 800-list-container stress case drops from ~161 ms to ~1.6 ms.
-- Add a reusable desktop smoke suite, `npm run smoke:obsidian`: 27 checks across Reading view, Live Preview, nested and container folds, blockquoted code folds, bulk commands, and the settings tab. It was verified on Obsidian 1.8.7 and 1.16.2.
+- Add a reusable desktop smoke suite, `npm run smoke:obsidian`: 31 checks across Reading view, Live Preview, nested and container folds, blockquoted code folds, cursor entry/exit of folds, bulk commands, and the settings tab. It was verified on Obsidian 1.8.7 and 1.16.2.
 - Add happy-dom tests for the shared fold DOM helpers and settings-data parsing tests, and make stored fold-state parsing tolerant of malformed entries. The unit suite now has 76 tests.
 - Document the desktop smoke workflow and the tested Obsidian versions in both READMEs.
 
