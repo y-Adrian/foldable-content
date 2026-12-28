@@ -16,6 +16,7 @@ import {
   normaliseLanguage,
   parseCodeBlock,
   parseDetailsOpening,
+  scanDocument,
   scanFencedCodeBlocks,
   scanListProseBlocks,
   scanProseFolds,
@@ -1175,6 +1176,76 @@ describe("UI language selection", () => {
     });
     expect(foldActionLabel(true, "Full output")).toBe("Collapse Full output");
     expect(foldActionLabel(false, "Full output")).toBe("Expand Full output");
+  });
+});
+
+describe("scanDocument", () => {
+  const mixed = [
+    "Before.",
+    "",
+    "<details>",
+    "<summary>Outer</summary>",
+    "",
+    "Body with a nested fold:",
+    "",
+    "  <details>",
+    "  <summary>Inner</summary>",
+    "  Hidden.",
+    "  </details>",
+    "",
+    "</details>",
+    "",
+    "> quote lead",
+    ">",
+    "> <details>",
+    "> <summary>Quoted</summary>",
+    ">",
+    "> quoted body",
+    "> </details>",
+    "",
+    "- list lead",
+    "  <details>",
+    "  <summary>Listed</summary>",
+    "",
+    "  listed body",
+    "  </details>",
+    "- list tail",
+    "",
+    "```bash",
+    "echo before",
+    "<details>",
+    "<summary>Code fold</summary>",
+    "hidden output",
+    "</details>",
+    "echo after",
+    "```",
+  ].join("\n");
+
+  it("returns exactly the same results as the individual scanners", () => {
+    const result = scanDocument(mixed);
+    expect(result.blocks).toEqual(scanFencedCodeBlocks(mixed));
+    expect(result.proseFolds).toEqual(scanProseFolds(mixed));
+    expect(result.quotedProseBlocks).toEqual(scanQuotedProseBlocks(mixed));
+    expect(result.listProseBlocks).toEqual(scanListProseBlocks(mixed));
+  });
+
+  it("keeps the separate prose and code fallback titles", () => {
+    const anon = [
+      "<details>",
+      "<summary></summary>",
+      "body",
+      "</details>",
+      "",
+      "```text",
+      "<details>",
+      "<summary></summary>",
+      "hidden",
+      "</details>",
+      "```",
+    ].join("\n");
+    const result = scanDocument(anon, "正文", "代码");
+    expect(result.proseFolds[0]?.title).toBe("正文");
+    expect(result.blocks[0]?.folds[0]?.title).toBe("代码");
   });
 });
 

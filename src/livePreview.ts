@@ -27,14 +27,12 @@ import {
   formatMeta,
   makeCodeFoldKey,
   makeProseFoldKey,
-  scanFencedCodeBlocks,
-  scanListProseBlocks,
-  scanProseFolds,
-  scanQuotedProseBlocks,
+  scanDocument,
   summaryTitleRange,
   type ScannedCodeBlock,
   type ScannedCodeFold,
   type ScannedMarkdownContainer,
+  type ScannedDocument,
   type ScannedProseFold,
 } from "./core";
 import {
@@ -67,10 +65,108 @@ interface LivePreviewValue {
    * state remembered across view re-renders, not the immediate click result.
    */
   overrides: Map<string, boolean>;
+  /**
+   * The fold spans that intersect the selection when these decorations were
+   * built. A selection change that produces the same set cannot change any
+   * replacement, so the state field can skip the rebuild entirely.
+   */
+  selectionKey: string;
 }
 
 const renderedProseComponents = new WeakMap<HTMLElement, Component>();
 const foldWidthObservers = new WeakMap<HTMLElement, ResizeObserver>();
+
+interface LineRange {
+  from: number;
+  to: number;
+}
+
+interface SpanIndex {
+  starts: number[];
+  /** Prefix maximum of endLine, sorted by startLine. */
+  maxEnds: number[];
+}
+
+interface SelectionLayout {
+  containerBlocks: ScannedMarkdownContainer[];
+  containerIndex: SpanIndex;
+  proseIndex: SpanIndex;
+  touched: Set<string>;
+  key: string;
+}
+
+function lineRangesTouching(
+  lines: LineRange[],
+  from: number,
+  to: number,
+): boolean {
+  return lines.some((line) => line.from <= to && line.to >= from);
+}
+
+/** Sort spans once so a fold can be matched against many spans by binary search. */
+function makeSpanIndex(
+  spans: Array<{ startLine: number; endLine: number }>,
+): SpanIndex {
+  const sorted = [...spans].sort((a, b) => a.startLine - b.startLine);
+  const starts = sorted.map((span) => span.startLine);
+  const maxEnds: number[] = [];
+  let max = -1;
+  for (const span of sorted) {
+    max = Math.max(max, span.endLine);
+    maxEnds.push(max);
+  }
+  return { starts, maxEnds };
+}
+
+function lastSpanStartingAtOrBefore(starts: number[], line: number): number {
+  let low = 0;
+  let high = starts.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const start = starts[middle];
+    if (start !== undefined && start <= line) {
+      found = middle;
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return found;
+}
+
+function spanIndexContains(index: SpanIndex, start: number, end: number): boolean {
+  const position = lastSpanStartingAtOrBefore(index.starts, start);
+  return position >= 0 && (index.maxEnds[position] ?? -1) >= end;
+}
+
+function spanIndexOverlaps(index: SpanIndex, start: number, end: number): boolean {
+  const position = lastSpanStartingAtOrBefore(index.starts, end);
+  return position >= 0 && (index.maxEnds[position] ?? -1) >= start;
+}
+
+function mergeContainerBlocks(
+  quoted: ScannedMarkdownContainer[],
+  list: ScannedMarkdownContainer[],
+): ScannedMarkdownContainer[] {
+  const containers = new Map<string, ScannedMarkdownContainer>();
+  for (const container of [...quoted, ...list]) {
+    containers.set(`${container.startLine}:${container.endLine}`, container);
+  }
+  return [...containers.values()];
+}
+
+function containerKey(container: ScannedMarkdownContainer): string {
+  return `c${container.startLine}:${container.endLine}`;
+}
+
+function proseKey(prose: ScannedProseFold): string {
+  return `p${prose.openLine}:${prose.closeLine}`;
+}
+
+function codeFoldKey(block: ScannedCodeBlock, fold: ScannedCodeFold): string {
+  return `k${block.openLine}:${fold.index}`;
+}
 
 /**
  * A block widget lives directly inside .cm-content, while the code block lines
@@ -82,14 +178,14 @@ function syncFoldWidths(view: EditorView): void {
   // gutter inset to the content lines, not to those boundary lines. Sampling a
   // boundary line would make an expanded fold's padding disagree with the
   // code lines around it.
+  const foldElements = view.contentDOM.querySelectorAll<HTMLElement>(".fd-lp-fold");
+  if (foldElements.length === 0) return;
   const contentLineSelector =
     ".cm-line.HyperMD-codeblock:not(.HyperMD-codeblock-begin):not(.HyperMD-codeblock-end)";
   const contentLines = Array.from(
     view.contentDOM.querySelectorAll<HTMLElement>(contentLineSelector),
   );
-  for (const fold of view.contentDOM.querySelectorAll<HTMLElement>(
-    ".fd-lp-fold",
-  )) {
+  for (const fold of foldElements) {
     const adjacent = [fold.previousElementSibling, fold.nextElementSibling].find(
       (node): node is HTMLElement =>
         node !== null &&
@@ -624,20 +720,19 @@ export class LivePreviewController {
     clearOverrides: boolean;
   }>();
   private readonly setOpenEffect = StateEffect.define<SetOpenEffect>();
+  private readonly docScanCache = new WeakMap<
+    object,
+    { language: string; data: ScannedDocument }
+  >();
   readonly stateField: StateField<LivePreviewValue>;
   readonly extension: Extension;
 
   constructor(private readonly host: LivePreviewHost) {
     const rebuildEffect = this.rebuildEffect;
     const setOpenEffect = this.setOpenEffect;
-    const build = (state: EditorState, overrides: Map<string, boolean>) =>
-      this.buildDecorations(state, overrides);
 
     this.stateField = StateField.define<LivePreviewValue>({
-      create: (state) => ({
-        decorations: build(state, new Map()),
-        overrides: new Map(),
-      }),
+      create: (state) => this.createValue(state, new Map()),
       update: (value, tr) => {
         let overrides = value.overrides;
         let force = tr.docChanged;
@@ -656,16 +751,24 @@ export class LivePreviewController {
           }
         }
 
-        if (tr.selection) force = true;
         const before = tr.startState.field(editorLivePreviewField, false);
         const after = tr.state.field(editorLivePreviewField, false);
         if (before !== after) force = true;
+        if (!force && tr.selection) {
+          // Most cursor moves do not change which fold is being edited. The
+          // renderer would produce the same replacements, so compare the
+          // touched-fold signature before rebuilding anything.
+          if (after === true) {
+            const scanned = this.getScanned(tr.state);
+            const signature = scanned
+              ? this.selectionLayout(tr.state, scanned).key
+              : "";
+            if (signature !== value.selectionKey) force = true;
+          }
+        }
         if (!force) return value;
 
-        return {
-          overrides,
-          decorations: build(tr.state, overrides),
-        };
+        return this.createValue(tr.state, overrides);
       },
       provide: (field) =>
         EditorView.decorations.from(field, (value) => value.decorations),
@@ -685,6 +788,7 @@ export class LivePreviewController {
       ),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) controller.completeDetailsOpening(update);
+        if (!update.docChanged && !update.geometryChanged) return;
         const win = update.view.dom.ownerDocument.defaultView;
         if (!win) return;
         win.requestAnimationFrame(() => {
@@ -692,6 +796,115 @@ export class LivePreviewController {
         });
       }),
     ];
+  }
+
+  private isLivePreview(state: EditorState): boolean {
+    try {
+      return state.field(editorLivePreviewField, false) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Parsing is pure and deterministic for one document version. A selection
+   * change keeps the same Text object, so the most recent scan can be reused
+   * instead of running the four scanners again for every arrow-key press.
+   */
+  private getScanned(state: EditorState): ScannedDocument | null {
+    const language = getUiLanguage();
+    const cached = this.docScanCache.get(state.doc);
+    if (cached && cached.language === language) return cached.data;
+    try {
+      const data = scanDocument(
+        state.doc.toString(),
+        defaultTitle("fold"),
+        defaultTitle("fold-code"),
+      );
+      this.docScanCache.set(state.doc, { language, data });
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  private selectionLayout(
+    state: EditorState,
+    scanned: ScannedDocument,
+  ): SelectionLayout {
+    const lines: LineRange[] = state.selection.ranges.map((range) => ({
+      from: state.doc.lineAt(range.from).number - 1,
+      to: state.doc.lineAt(range.to).number - 1,
+    }));
+    const containerBlocks = mergeContainerBlocks(
+      scanned.quotedProseBlocks,
+      scanned.listProseBlocks,
+    );
+    const containerIndex = makeSpanIndex(containerBlocks);
+    const proseIndex = makeSpanIndex(
+      scanned.proseFolds.map((prose) => ({
+        startLine: prose.openLine,
+        endLine: prose.closeLine,
+      })),
+    );
+    const touched = new Set<string>();
+
+    for (const container of containerBlocks) {
+      if (
+        lineRangesTouching(lines, container.startLine, container.endLine)
+      ) {
+        touched.add(containerKey(container));
+      }
+    }
+    for (const prose of scanned.proseFolds) {
+      if (spanIndexContains(containerIndex, prose.openLine, prose.closeLine)) {
+        continue;
+      }
+      if (lineRangesTouching(lines, prose.openLine, prose.closeLine)) {
+        touched.add(proseKey(prose));
+      }
+    }
+    for (const block of scanned.blocks) {
+      if (block.folds.length === 0) continue;
+      if (spanIndexContains(containerIndex, block.openLine, block.closeLine)) {
+        continue;
+      }
+      if (spanIndexOverlaps(proseIndex, block.openLine, block.closeLine)) {
+        continue;
+      }
+      for (const fold of block.folds) {
+        if (lineRangesTouching(lines, fold.openLine, fold.closeLine)) {
+          touched.add(codeFoldKey(block, fold));
+        }
+      }
+    }
+
+    return {
+      containerBlocks,
+      containerIndex,
+      proseIndex,
+      touched,
+      key: [...touched].sort().join("|"),
+    };
+  }
+
+  private createValue(
+    state: EditorState,
+    overrides: Map<string, boolean>,
+  ): LivePreviewValue {
+    if (!this.isLivePreview(state)) {
+      return { overrides, decorations: Decoration.none, selectionKey: "" };
+    }
+    const scanned = this.getScanned(state);
+    if (!scanned) {
+      return { overrides, decorations: Decoration.none, selectionKey: "" };
+    }
+    const selection = this.selectionLayout(state, scanned);
+    return {
+      overrides,
+      selectionKey: selection.key,
+      decorations: this.buildDecorations(state, overrides, scanned, selection),
+    };
   }
 
   /**
@@ -782,16 +995,14 @@ export class LivePreviewController {
       // Inline editors still get per-editor state keys.
     }
 
-    const documentText = view.state.doc.toString();
+    const scanned = this.getScanned(view.state);
+    if (!scanned) return false;
     const keys = new Set<string>();
     try {
-      for (const fold of scanProseFolds(documentText, defaultTitle("fold"))) {
+      for (const fold of scanned.proseFolds) {
         keys.add(makeProseFoldKey(sourcePath, fold.openLine));
       }
-      for (const block of scanFencedCodeBlocks(
-        documentText,
-        defaultTitle("fold-code"),
-      )) {
+      for (const block of scanned.blocks) {
         for (const fold of block.folds) {
           keys.add(makeCodeFoldKey(sourcePath, block.openLine, fold.index));
         }
@@ -820,43 +1031,14 @@ export class LivePreviewController {
   private buildDecorations(
     state: EditorState,
     overrides: Map<string, boolean>,
+    scanned: ScannedDocument,
+    selection: SelectionLayout,
   ): DecorationSet {
-    let livePreview = false;
-    try {
-      livePreview = state.field(editorLivePreviewField, false) === true;
-    } catch {
-      return Decoration.none;
-    }
-    if (!livePreview) return Decoration.none;
-
     let sourcePath = "";
     try {
       sourcePath = state.field(editorInfoField, false)?.file?.path ?? "";
     } catch {
       // Inline editors without a file still get a stable per-editor state key.
-    }
-
-    const documentText = state.doc.toString();
-    let blocks: ScannedCodeBlock[];
-    let proseFolds: ScannedProseFold[];
-    let quotedProseBlocks: ScannedMarkdownContainer[];
-    let listProseBlocks: ScannedMarkdownContainer[];
-    try {
-      blocks = scanFencedCodeBlocks(
-        documentText,
-        defaultTitle("fold-code"),
-      );
-      proseFolds = scanProseFolds(documentText, defaultTitle("fold"));
-      quotedProseBlocks = scanQuotedProseBlocks(
-        documentText,
-        defaultTitle("fold"),
-      );
-      listProseBlocks = scanListProseBlocks(
-        documentText,
-        defaultTitle("fold"),
-      );
-    } catch {
-      return Decoration.none;
     }
 
     const ranges = [];
@@ -866,21 +1048,12 @@ export class LivePreviewController {
     // Quote/Callout and list containers are rendered from source through
     // MarkdownRenderer. This keeps the outer container (including its list
     // marker or Callout styling) around the folds inside it.
-    const containers = new Map<string, ScannedMarkdownContainer>();
-    for (const container of [...quotedProseBlocks, ...listProseBlocks]) {
-      containers.set(`${container.startLine}:${container.endLine}`, container);
-    }
-    const containerBlocks = [...containers.values()];
+    const blocks = scanned.blocks;
+    const proseFolds = scanned.proseFolds;
+    const containerBlocks = selection.containerBlocks;
 
     for (const container of containerBlocks) {
-      const touched = state.selection.ranges.some((range) => {
-        const fromLine = state.doc.lineAt(range.from).number - 1;
-        const toLine = state.doc.lineAt(range.to).number - 1;
-        return (
-          fromLine <= container.endLine && toLine >= container.startLine
-        );
-      });
-      if (touched) continue;
+      if (selection.touched.has(containerKey(container))) continue;
 
       ranges.push(
         Decoration.replace({
@@ -899,24 +1072,19 @@ export class LivePreviewController {
 
     for (const prose of proseFolds) {
       if (
-        containerBlocks.some(
-          (container) =>
-            prose.openLine >= container.startLine &&
-            prose.closeLine <= container.endLine,
+        spanIndexContains(
+          selection.containerIndex,
+          prose.openLine,
+          prose.closeLine,
         )
       ) {
         // A fold inside a container is rendered by the container widget's
         // MarkdownRenderer, not as a second overlapping block replacement.
         continue;
       }
-      const touched = state.selection.ranges.some((range) => {
-        const fromLine = state.doc.lineAt(range.from).number - 1;
-        const toLine = state.doc.lineAt(range.to).number - 1;
-        return fromLine <= prose.closeLine && toLine >= prose.openLine;
-      });
       // With the cursor inside a prose fold, show its HTML source so it stays
       // editable. Moving out replaces it with the rendered widget again.
-      if (touched) continue;
+      if (selection.touched.has(proseKey(prose))) continue;
       const from = state.doc.line(prose.openLine + 1).from;
       const to = state.doc.line(prose.closeLine + 1).to;
       const stateKey = makeProseFoldKey(sourcePath, prose.openLine);
@@ -942,10 +1110,10 @@ export class LivePreviewController {
     for (const block of blocks) {
       if (block.folds.length === 0) continue;
       if (
-        containerBlocks.some(
-          (container) =>
-            block.openLine >= container.startLine &&
-            block.closeLine <= container.endLine,
+        spanIndexContains(
+          selection.containerIndex,
+          block.openLine,
+          block.closeLine,
         )
       ) {
         // Code folds inside the rendered container are handled by its
@@ -953,10 +1121,10 @@ export class LivePreviewController {
         continue;
       }
       if (
-        proseFolds.some(
-          (prose) =>
-            block.openLine <= prose.closeLine &&
-            block.closeLine >= prose.openLine,
+        spanIndexOverlaps(
+          selection.proseIndex,
+          block.openLine,
+          block.closeLine,
         )
       ) {
         // A fenced block inside a prose-fold widget is rendered by
@@ -966,14 +1134,9 @@ export class LivePreviewController {
 
       for (const fold of block.folds) {
         const key = makeCodeFoldKey(sourcePath, block.openLine, fold.index);
-        const touched = state.selection.ranges.some((range) => {
-          const fromLine = state.doc.lineAt(range.from).number - 1;
-          const toLine = state.doc.lineAt(range.to).number - 1;
-          return fromLine <= fold.closeLine && toLine >= fold.openLine;
-        });
         // Match prose folds: while the selection is inside this fold, show
         // its raw source so the tags and summary can be edited in place.
-        if (touched) continue;
+        if (selection.touched.has(codeFoldKey(block, fold))) continue;
 
         const remembered = this.host.getRememberedState(key);
         const open =

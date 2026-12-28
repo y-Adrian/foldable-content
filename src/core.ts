@@ -451,6 +451,26 @@ function maskIgnoredMarkdown(lines: string[]): {
 }
 
 /**
+ * One normalised snapshot of a document. Every scanner needs the same split
+ * lines and comment/fence mask, so the Live Preview rebuild reuses this
+ * preparation instead of repeating it four times per editor update.
+ */
+interface PreparedMarkdown {
+  lines: string[];
+  masked: string[];
+  inFence: Set<number>;
+}
+
+function prepareMarkdownLines(lines: string[]): PreparedMarkdown {
+  const { masked, inFence } = maskIgnoredMarkdown(lines);
+  return { lines, masked, inFence };
+}
+
+function prepareMarkdownText(documentText: string): PreparedMarkdown {
+  return prepareMarkdownLines(documentText.replace(/\r\n?/g, "\n").split("\n"));
+}
+
+/**
  * Find fenced code blocks and the closed fold regions inside them, with the
  * document line positions needed by a Live Preview CodeMirror extension.
  *
@@ -462,8 +482,14 @@ export function scanFencedCodeBlocks(
   documentText: string,
   defaultTitle: string = DEFAULT_TITLES["fold-code"],
 ): ScannedCodeBlock[] {
-  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
-  const { masked } = maskIgnoredMarkdown(lines);
+  return scanFencedCodeBlocksFrom(prepareMarkdownText(documentText), defaultTitle);
+}
+
+function scanFencedCodeBlocksFrom(
+  prepared: PreparedMarkdown,
+  defaultTitle: string,
+): ScannedCodeBlock[] {
+  const { lines, masked } = prepared;
   const blocks: ScannedCodeBlock[] = [];
   let cursor = 0;
 
@@ -561,12 +587,16 @@ export function scanProseFolds(
   defaultTitle: string = DEFAULT_TITLES.fold,
   nested = false,
 ): ScannedProseFold[] {
-  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
-  const blocks: ScannedProseFold[] = [];
+  return scanProseFoldsFrom(prepareMarkdownText(documentText), defaultTitle, nested);
+}
 
-  // Mark fenced lines and mask HTML comments first. A close tag inside a
-  // fence or a multi-line comment must not terminate a real fold.
-  const { masked, inFence } = maskIgnoredMarkdown(lines);
+function scanProseFoldsFrom(
+  prepared: PreparedMarkdown,
+  defaultTitle: string = DEFAULT_TITLES.fold,
+  nested = false,
+): ScannedProseFold[] {
+  const { lines, masked, inFence } = prepared;
+  const blocks: ScannedProseFold[] = [];
 
   // YAML properties are not Markdown body. Do not turn comment-looking values
   // in a frontmatter property into a fold.
@@ -675,8 +705,14 @@ export function scanQuotedProseBlocks(
   documentText: string,
   defaultTitle: string = DEFAULT_TITLES.fold,
 ): ScannedMarkdownContainer[] {
-  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
-  const { masked, inFence } = maskIgnoredMarkdown(lines);
+  return scanQuotedProseBlocksFrom(prepareMarkdownText(documentText), defaultTitle);
+}
+
+function scanQuotedProseBlocksFrom(
+  prepared: PreparedMarkdown,
+  defaultTitle: string,
+): ScannedMarkdownContainer[] {
+  const { lines, masked, inFence } = prepared;
   const blocks: ScannedMarkdownContainer[] = [];
   let cursor = 0;
 
@@ -703,14 +739,18 @@ export function scanQuotedProseBlocks(
     // and quoted code fences work here after removing the quote marker (or
     // nested quote markers).
     const unquoted = unwrapped.join("\n");
-    const hasProseFold = scanProseFolds(unquoted, defaultTitle).length > 0;
-    const hasCodeFold = scanFencedCodeBlocks(
-      unquoted,
-      DEFAULT_TITLES["fold-code"],
-    ).some((block) => block.folds.length > 0);
-    if (!hasProseFold && !hasCodeFold) {
+    if (!/<details\b/i.test(unquoted)) {
       continue;
     }
+    const sub = prepareMarkdownLines(unwrapped);
+    const hasProseFold =
+      scanProseFoldsFrom(sub, defaultTitle).length > 0;
+    const hasCodeFold = hasProseFold
+      ? false
+      : scanFencedCodeBlocksFrom(sub, DEFAULT_TITLES["fold-code"]).some(
+          (block) => block.folds.length > 0,
+        );
+    if (!hasProseFold && !hasCodeFold) continue;
     blocks.push({
       startLine,
       endLine: cursor - 1,
@@ -730,57 +770,87 @@ export function scanListProseBlocks(
   documentText: string,
   defaultTitle: string = DEFAULT_TITLES.fold,
 ): ScannedMarkdownContainer[] {
-  const lines = documentText.replace(/\r\n?/g, "\n").split("\n");
-  const { masked } = maskIgnoredMarkdown(lines);
+  const prepared = prepareMarkdownText(documentText);
+  return scanListProseBlocksFrom(
+    prepared,
+    defaultTitle,
+    scanProseFoldsFrom(prepared, defaultTitle),
+  );
+}
+
+function scanListProseBlocksFrom(
+  prepared: PreparedMarkdown,
+  defaultTitle: string,
+  proseFolds: ScannedProseFold[],
+): ScannedMarkdownContainer[] {
+  const { lines, masked } = prepared;
   const listItem = /^ {0,3}(?:[-+*]|\d+[.)])[ \t]+/;
   const indented = /^[ \t]+/;
-  const blocks = new Map<string, ScannedMarkdownContainer>();
+  const blocks = new Map<string, { startLine: number; endLine: number }>();
+  const previousOwner = new Int32Array(lines.length);
+  let owner = -1;
+  for (let line = 0; line < lines.length; line += 1) {
+    previousOwner[line] = owner;
+    const text = masked[line] ?? "";
+    if (text.trim() !== "" && !indented.test(text)) {
+      owner = listItem.test(text) ? line : -1;
+    }
+  }
 
-  for (const fold of scanProseFolds(documentText, defaultTitle)) {
+  // The old implementation walked forward from every fold to the end of its
+  // list. Adjacent list items and blank lines are all part of one container,
+  // so 800 list folds did O(n²) line visits. Precompute the end of each
+  // qualifying run once and the lookup becomes O(1) per fold.
+  const runEnd = new Int32Array(lines.length);
+  let nextBreak = lines.length;
+  for (let line = lines.length - 1; line >= 0; line -= 1) {
+    const text = masked[line] ?? "";
+    const qualifies =
+      text.trim() === "" || indented.test(text) || listItem.test(text);
+    if (qualifies) {
+      runEnd[line] = nextBreak - 1;
+    } else {
+      nextBreak = line;
+    }
+  }
+  const previousNonBlank = new Int32Array(lines.length);
+  let nonBlank = -1;
+  for (let line = 0; line < lines.length; line += 1) {
+    if ((masked[line] ?? "").trim() !== "") nonBlank = line;
+    previousNonBlank[line] = nonBlank;
+  }
+
+  for (const fold of proseFolds) {
     if (!indented.test(lines[fold.openLine] ?? "")) continue;
 
-    // Walk out to the list item that owns the indented fold. Blank lines and
-    // other indented lines are continuations; a top-level non-list line means
-    // this was an indented code/quote construct rather than a list fold.
-    let start = -1;
-    for (let line = fold.openLine - 1; line >= 0; line -= 1) {
-      const text = masked[line] ?? "";
-      if (text.trim() === "" || indented.test(text)) continue;
-      if (listItem.test(text)) start = line;
-      break;
-    }
+    // The list item that owns the indented fold is the nearest previous
+    // top-level non-blank line. A non-list line there means this was an
+    // indented code/quote construct rather than a list fold.
+    const start = previousOwner[fold.openLine] ?? -1;
     if (start < 0) continue;
 
     // Include all following items and continuations, but not trailing blank
     // lines after the last item.
-    let end = fold.closeLine;
-    for (let line = fold.closeLine + 1; line < lines.length; line += 1) {
-      const text = masked[line] ?? "";
-      if (
-        text.trim() === "" ||
-        indented.test(text) ||
-        listItem.test(text)
-      ) {
-        end = line;
-        continue;
-      }
-      break;
-    }
-    while (end > fold.closeLine && (masked[end] ?? "").trim() === "") {
-      end -= 1;
-    }
+    const afterClose = fold.closeLine + 1;
+    let end =
+      afterClose < lines.length &&
+      (() => {
+        const text = masked[afterClose] ?? "";
+        return (
+          text.trim() === "" || indented.test(text) || listItem.test(text)
+        );
+      })()
+        ? runEnd[afterClose]!
+        : fold.closeLine;
+    end = Math.max(fold.closeLine, previousNonBlank[end] ?? fold.closeLine);
 
     const key = `${start}:${end}`;
     if (!blocks.has(key)) {
-      blocks.set(key, {
-        startLine: start,
-        endLine: end,
-        source: lines.slice(start, end + 1).join("\n"),
-      });
+      blocks.set(key, { startLine: start, endLine: end });
     }
   }
 
-  const merged: ScannedMarkdownContainer[] = [];
+  const merged: Array<{ startLine: number; endLine: number }> = [];
   for (const block of [...blocks.values()].sort(
     (a, b) => a.startLine - b.startLine,
   )) {
@@ -790,15 +860,50 @@ export function scanListProseBlocks(
       // forward scan joined across their separating blank line). Keep one
       // container so the editor never receives overlapping replacements.
       previous.endLine = Math.max(previous.endLine, block.endLine);
-      previous.source = lines
-        .slice(previous.startLine, previous.endLine + 1)
-        .join("\n");
     } else {
       merged.push(block);
     }
   }
 
-  return merged;
+  // Joining the source inside the fold loop above copied the tail of the
+  // document once per fold when many lists merged into one container. Build
+  // each merged source exactly once, after all ranges are final.
+  return merged.map((block) => ({
+    ...block,
+    source: lines.slice(block.startLine, block.endLine + 1).join("\n"),
+  }));
+}
+
+/** All parser results produced by one shared pass over a document. */
+export interface ScannedDocument {
+  blocks: ScannedCodeBlock[];
+  proseFolds: ScannedProseFold[];
+  quotedProseBlocks: ScannedMarkdownContainer[];
+  listProseBlocks: ScannedMarkdownContainer[];
+}
+
+/**
+ * Live Preview needs all four scanner results for the same document. Prepare
+ * the lines, comment mask and fence mask once and pass that snapshot through
+ * every scanner instead of splitting and masking the document four times.
+ */
+export function scanDocument(
+  documentText: string,
+  proseDefaultTitle: string = DEFAULT_TITLES.fold,
+  codeDefaultTitle: string = DEFAULT_TITLES["fold-code"],
+): ScannedDocument {
+  const prepared = prepareMarkdownText(documentText);
+  const proseFolds = scanProseFoldsFrom(prepared, proseDefaultTitle);
+  return {
+    blocks: scanFencedCodeBlocksFrom(prepared, codeDefaultTitle),
+    proseFolds,
+    quotedProseBlocks: scanQuotedProseBlocksFrom(prepared, proseDefaultTitle),
+    listProseBlocks: scanListProseBlocksFrom(
+      prepared,
+      proseDefaultTitle,
+      proseFolds,
+    ),
+  };
 }
 
 function summaryTitle(value: string, fallback: string): string {

@@ -270,7 +270,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 74 unit and DOM tests
+npm test             # 76 unit and DOM tests
 npm run check        # TypeScript type check
 npm run benchmark    # parser timings and a generous regression budget
 npm run build        # writes main.js to the project root
@@ -310,7 +310,7 @@ CHANGELOG.zh.md       Chinese release history
 
 ### Tests
 
-`npm test` runs 74 Vitest tests: parser and helper coverage, settings-data parsing,
+`npm test` runs 76 Vitest tests: parser and helper coverage, settings-data parsing,
 and happy-dom tests for the shared fold DOM helpers. CI runs the unit tests, the parser
 benchmark, the type check, the build, and the packaging check on every push and pull request.
 
@@ -341,11 +341,13 @@ relies on the version-specific checks described under Support scope.
 
 `npm run benchmark` bundles the pure parsers with esbuild and measures a deterministic
 synthetic tutorial: 1,000 prose folds (120 KB), 400 fenced blocks (239 KB), 100 blockquoted
-fold containers, and 100 list fold containers. A typical baseline on the maintainer's
-macOS machine is a combined median of about **9 ms** (prose scan ~1.3 ms, fence scan
-~3.6 ms, list containers ~2.6 ms). The script fails if the combined median exceeds
-250 ms; set `FOLD_BENCH_BUDGET_MS` to adjust that budget on a slow CI runner. This covers
-the parser work before Obsidian lays out widgets, not browser rendering time.
+fold containers, 100 list fold containers, and one 378 KB mixed document scanned through
+`scanDocument` in a single pass. A typical combined median on the maintainer's macOS
+machine is about **16 ms** (outer prose ~1.4 ms, nested prose ~1.2 ms, fences ~3.8 ms,
+quoted containers ~0.6 ms, list containers ~0.6 ms, mixed single-pass ~8.4 ms). The script
+fails if the combined median exceeds 250 ms; set `FOLD_BENCH_BUDGET_MS` to adjust that
+budget on a slow CI runner. This covers parser work before Obsidian lays out widgets, not
+browser rendering time.
 
 ### Localization
 

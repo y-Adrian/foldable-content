@@ -91,12 +91,16 @@ try {
   const code = makeCode(400);
   const quoted = makeQuoted(100);
   const lists = makeLists(100);
+  const mixed = [prose, code, quoted, lists].join("\n\n");
   let total = 0;
   total += measure("prose folds (outer)", prose.length, () => core.scanProseFolds(prose));
   total += measure("prose folds (nested)", prose.length, () => core.scanProseFolds(prose, "details", true));
   total += measure("fenced code blocks", code.length, () => core.scanFencedCodeBlocks(code));
   total += measure("blockquote prose containers", quoted.length, () => core.scanQuotedProseBlocks(quoted));
   total += measure("list prose containers", lists.length, () => core.scanListProseBlocks(lists));
+  // Exercise the code path used by a Live Preview rebuild: all four scanners
+  // over one document with one shared split/comment-mask preparation.
+  total += measure("shared scanDocument (mixed)", mixed.length, () => core.scanDocument(mixed));
 
   console.log(`\nCombined median: ${total.toFixed(2)} ms (budget ${totalBudgetMs} ms)`);
   if (!Number.isFinite(totalBudgetMs) || total > totalBudgetMs) {
