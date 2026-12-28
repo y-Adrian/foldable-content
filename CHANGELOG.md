@@ -1,6 +1,11 @@
 # Changelog
 
-All notable changes to Foldable Content. The latest released version is 0.6.1.
+All notable changes to Foldable Content. The latest released version is 0.6.2.
+
+## 0.6.2 — 2026-12-28
+
+- Documentation-only release: refresh and localize the README screenshots. The English README now uses English screenshots, while the Chinese README uses its own `.zh` screenshots; the demos show the current 0.6.1 interface and settings.
+- No runtime or plugin-code changes. `main.js` and `styles.css` are unchanged from 0.6.1; only the version in `manifest.json` changed. 61 unit tests pass.
 
 ## 0.6.1 — 2026-12-27
 
