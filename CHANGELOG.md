@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Foldable Content. The latest released version is 0.6.3.
+All notable changes to Foldable Content. The latest released version is 0.6.4.
 
-## Unreleased
+## 0.6.4 — 2026-12-29
 
 - Reduce per-edit work in Live Preview: plain same-line edits reuse the previous document scan instead of scanning the whole note (when the change cannot affect fold or container syntax), selection-only moves reuse a cached span index and avoid a second index build, bulk fold-state overrides clone the transaction map once, and width synchronization uses one per-view resize observer with coalesced animation frames instead of one observer per fold.
 - Cache Reading-view reflow scan results and line/details indexes, and batch width reads before style writes.
