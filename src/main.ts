@@ -25,6 +25,7 @@ import {
   shouldSuggestFoldForPaste,
   skeletonCursorPosition,
   type CodeBlockPart,
+  type ScannedProseFold,
 } from "./core";
 import {
   defaultTitle,
@@ -88,6 +89,8 @@ interface ReadingFoldState {
   ctx: MarkdownPostProcessorContext;
   el: HTMLElement;
   text: string | null;
+  /** Parsed prose folds for `specCache.text`; invalidated by document text. */
+  specCache: { text: string; specs: ScannedProseFold[] } | null;
   timer: number | null;
   observer: MutationObserver;
   retries: number;
@@ -492,7 +495,15 @@ export default class FoldableDetailsPlugin extends Plugin {
       const observer = new MutationObserver(() => {
         this.queueReadingReflow(sizer, state!);
       });
-      state = { ctx, el, text: text ?? null, timer: null, observer, retries: 0 };
+      state = {
+        ctx,
+        el,
+        text: text ?? null,
+        specCache: null,
+        timer: null,
+        observer,
+        retries: 0,
+      };
       observer.observe(sizer, { childList: true });
       this.readingFoldStates.set(sizer, state);
     }
@@ -529,7 +540,7 @@ export default class FoldableDetailsPlugin extends Plugin {
         }
       }
       try {
-        this.reflowReadingFolds(sizer, state.ctx, state.text);
+        this.reflowReadingFolds(sizer, state);
       } catch {
         // Leave the ordinary rendered blocks untouched if a custom renderer
         // does not expose stable section geometry.
@@ -564,7 +575,7 @@ export default class FoldableDetailsPlugin extends Plugin {
         return;
       }
       try {
-        this.reflowReadingFolds(sizer, state.ctx, state.text);
+        this.reflowReadingFolds(sizer, state);
       } catch {
         // Leave the ordinary rendered blocks untouched if a custom renderer
         // does not expose stable section geometry.
@@ -574,14 +585,24 @@ export default class FoldableDetailsPlugin extends Plugin {
 
   private reflowReadingFolds(
     sizer: HTMLElement,
-    ctx: MarkdownPostProcessorContext,
-    documentText: string,
+    state: ReadingFoldState,
   ): void {
+    const documentText = state.text ?? "";
+    let cachedSpecs = state.specCache;
+    if (!cachedSpecs || cachedSpecs.text !== documentText) {
+      cachedSpecs = {
+        text: documentText,
+        specs: scanProseFolds(documentText, defaultTitle("fold"), true),
+      };
+      state.specCache = cachedSpecs;
+    }
+
     // Reading view rebuilds folds bottom-up from the rendered sibling blocks.
     // Include nested ranges so inner folds receive the same content grouping
     // and state handling as top-level ones; Live Preview deliberately keeps
     // only the outer range because its replacements cannot overlap.
-    const specs = scanProseFolds(documentText, defaultTitle("fold"), true);
+    const specs = cachedSpecs.specs;
+    const ctx = state.ctx;
     if (specs.length === 0) {
       // Obsidian renders a prose fold inside a blockquote, Callout, or list
       // natively. It is not a direct child of the preview sizer, so there is
@@ -594,22 +615,38 @@ export default class FoldableDetailsPlugin extends Plugin {
       (child): child is HTMLElement => child.instanceOf(HTMLElement),
     );
     const lineStarts = new Map<HTMLElement, number>();
+    const wrapperByLine = new Map<number, HTMLElement>();
     for (const child of children) {
       try {
         const info = ctx.getSectionInfo(child);
-        if (info) lineStarts.set(child, info.lineStart);
+        if (info) {
+          lineStarts.set(child, info.lineStart);
+          if (!wrapperByLine.has(info.lineStart)) {
+            wrapperByLine.set(info.lineStart, child);
+          }
+        }
       } catch {
         // Ignore chrome or content inserted by another renderer.
       }
+    }
+    // A reflow can run several times while Obsidian lazily mounts sections.
+    // Index existing folds once instead of querying the whole sizer per spec.
+    const detailsByKey = new Map<string, HTMLDetailsElement[]>();
+    for (const details of Array.from(
+      sizer.querySelectorAll<HTMLDetailsElement>("details.fd-prose"),
+    )) {
+      const foldKey = details.dataset.fdKey;
+      if (!foldKey) continue;
+      const existing = detailsByKey.get(foldKey);
+      if (existing) existing.push(details);
+      else detailsByKey.set(foldKey, [details]);
     }
 
     // Process from the bottom up so removing a later fold never invalidates a
     // sibling that an earlier fold still needs.
     const ordered = [...specs].sort((a, b) => b.openLine - a.openLine);
     for (const spec of ordered) {
-      const wrapper = children.find(
-        (child) => lineStarts.get(child) === spec.openLine,
-      );
+      const wrapper = wrapperByLine.get(spec.openLine);
       if (!wrapper) continue;
       const stateKey = makeProseFoldKey(ctx.sourcePath, spec.openLine);
 
@@ -617,9 +654,7 @@ export default class FoldableDetailsPlugin extends Plugin {
       // earlier reflow already rebuilt the same fold. The late wrapper has no
       // body of its own (the real content was already moved into the original
       // fold), so discard it instead of creating a duplicate fold.
-      const siblingFold = Array.from(
-        sizer.querySelectorAll<HTMLDetailsElement>("details.fd-prose"),
-      ).find(
+      const siblingFold = detailsByKey.get(stateKey)?.find(
         (candidate) =>
           candidate.dataset.fdKey === stateKey && !wrapper.contains(candidate),
       );
@@ -698,7 +733,6 @@ export default class FoldableDetailsPlugin extends Plugin {
         next = following;
       }
       if (next && lineStarts.get(next) === spec.closeLine) next.remove();
-      enhanceNestedProseFolds(wrapper);
     }
     // Also cover native folds that live inside another rendered container
     // (blockquote, Callout, list item) and therefore never matched a sizer

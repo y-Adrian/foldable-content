@@ -906,6 +906,76 @@ export function scanDocument(
   };
 }
 
+/** One line replaced at the same line number (no newline was added/removed). */
+export interface ScanReuseChange {
+  line: number;
+  oldText: string;
+  newText: string;
+}
+
+const FENCE_OR_DETAILS_LINE =
+  /(?:<details\b|<\/details\s*>|<summary\b|<\/summary\s*>|^\s{0,3}(?:`{3,}|~{3,})|<!--|-->)/i;
+
+/**
+ * Compare only the Markdown container prefix (indentation, quote markers and
+ * list markers). Changing that prefix can move a fold into or out of a
+ * container even when no angle bracket was typed.
+ */
+function containerPrefix(line: string): string {
+  return /^[ \t]*(?:(?:>[ \t]*)+)?(?:(?:[-+*]|\d+[.)])[ \t]+)?/.exec(line)?.[0] ?? "";
+}
+
+/**
+ * A document is parsed as a whole today. This cheap guard recognises the
+ * common edit that cannot change any scanner input: changing text on an
+ * ordinary line, away from code fences, folds and container edges. If it
+ * returns true the caller may reuse the previous scan unchanged. Anything
+ * uncertain returns false and takes the full parser path.
+ */
+export function canReuseScannedDocument(
+  scanned: ScannedDocument,
+  changes: readonly ScanReuseChange[],
+): boolean {
+  if (changes.length === 0) return true;
+
+  const nearStructure = (line: number): boolean => {
+    // A blank line or blockquote marker one line away can join or split a
+    // container. Be conservative around both sides of every structural range.
+    for (const container of scanned.quotedProseBlocks) {
+      if (line >= container.startLine - 1 && line <= container.endLine + 1) {
+        return true;
+      }
+    }
+    for (const container of scanned.listProseBlocks) {
+      if (line >= container.startLine - 1 && line <= container.endLine + 1) {
+        return true;
+      }
+    }
+    for (const prose of scanned.proseFolds) {
+      if (line >= prose.openLine - 1 && line <= prose.closeLine + 1) return true;
+    }
+    for (const block of scanned.blocks) {
+      if (line >= block.openLine - 1 && line <= block.closeLine + 1) return true;
+    }
+    return false;
+  };
+
+  for (const change of changes) {
+    if (change.line < 0) return false;
+    if (
+      FENCE_OR_DETAILS_LINE.test(change.oldText) ||
+      FENCE_OR_DETAILS_LINE.test(change.newText)
+    ) {
+      return false;
+    }
+    if (containerPrefix(change.oldText) !== containerPrefix(change.newText)) {
+      return false;
+    }
+    if (nearStructure(change.line)) return false;
+  }
+  return true;
+}
+
 function summaryTitle(value: string, fallback: string): string {
   // A summary is HTML text, so escape the three characters that could be read
   // as markup. Whitespace and newlines are collapsed into a single line.

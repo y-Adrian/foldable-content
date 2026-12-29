@@ -92,6 +92,9 @@ try {
   const quoted = makeQuoted(100);
   const lists = makeLists(100);
   const mixed = [prose, code, quoted, lists].join("\n\n");
+  const large = mixed.repeat(3);
+  const reuseDocument = ["Plain caption line for same-line edits.", "", mixed].join("\n");
+  const reuseScan = core.scanDocument(reuseDocument);
   let total = 0;
   total += measure("prose folds (outer)", prose.length, () => core.scanProseFolds(prose));
   total += measure("prose folds (nested)", prose.length, () => core.scanProseFolds(prose, "details", true));
@@ -101,6 +104,38 @@ try {
   // Exercise the code path used by a Live Preview rebuild: all four scanners
   // over one document with one shared split/comment-mask preparation.
   total += measure("shared scanDocument (mixed)", mixed.length, () => core.scanDocument(mixed));
+
+  // These are diagnostics for the per-edit path, not part of the parser budget.
+  // A plain same-line edit uses the cheap reuse guard instead of another full
+  // scanDocument call. Find one truly non-structural line in the mixed fixture.
+  const mixedLines = reuseDocument.split("\n");
+  let safeLine = -1;
+  for (let i = 0; i < mixedLines.length; i += 1) {
+    const text = mixedLines[i] ?? "";
+    if (!text || !/[a-z]/i.test(text)) continue;
+    if (core.canReuseScannedDocument(reuseScan, [{ line: i, oldText: text, newText: text }])) {
+      safeLine = i;
+      break;
+    }
+  }
+  if (safeLine < 0) throw new Error("benchmark fixture has no reusable line");
+  const safeText = mixedLines[safeLine] ?? "";
+  const reuseChanges = [{ line: safeLine, oldText: safeText, newText: `${safeText} !` }];
+  const edits = 1000;
+  const reuseStart = performance.now();
+  for (let i = 0; i < edits; i += 1) {
+    if (!core.canReuseScannedDocument(reuseScan, reuseChanges)) {
+      throw new Error("the benchmark's safe edit was rejected");
+    }
+  }
+  const perEditUs = ((performance.now() - reuseStart) * 1000) / edits;
+  console.log(
+    `${"safe-reuse guard (1,000 edits)".padEnd(33)} ${String(reuseDocument.length).padStart(8)} B  ${perEditUs.toFixed(2).padStart(6)} µs/edit`,
+  );
+  const largeMedian = measure("shared scanDocument (large)", large.length, () => core.scanDocument(large));
+  console.log(
+    `Large document diagnostic: ${large.length} B in ${largeMedian.toFixed(2)} ms (not in the parser budget)`,
+  );
 
   console.log(`\nCombined median: ${total.toFixed(2)} ms (budget ${totalBudgetMs} ms)`);
   if (!Number.isFinite(totalBudgetMs) || total > totalBudgetMs) {

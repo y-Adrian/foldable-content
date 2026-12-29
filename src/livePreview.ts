@@ -4,6 +4,7 @@ import {
   StateField,
   type Extension,
   type EditorState,
+  type Transaction,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -23,6 +24,7 @@ import {
   type App,
 } from "obsidian";
 import {
+  canReuseScannedDocument,
   detailsSkeleton,
   formatMeta,
   makeCodeFoldKey,
@@ -34,6 +36,7 @@ import {
   type ScannedMarkdownContainer,
   type ScannedDocument,
   type ScannedProseFold,
+  type ScanReuseChange,
 } from "./core";
 import {
   defaultTitle,
@@ -74,7 +77,6 @@ interface LivePreviewValue {
 }
 
 const renderedProseComponents = new WeakMap<HTMLElement, Component>();
-const foldWidthObservers = new WeakMap<HTMLElement, ResizeObserver>();
 
 interface LineRange {
   from: number;
@@ -95,12 +97,19 @@ interface SelectionLayout {
   key: string;
 }
 
-function lineRangesTouching(
-  lines: LineRange[],
-  from: number,
-  to: number,
-): boolean {
-  return lines.some((line) => line.from <= to && line.to >= from);
+interface SelectionSpan {
+  startLine: number;
+  endLine: number;
+  key: string;
+}
+
+interface SelectionIndex {
+  containerBlocks: ScannedMarkdownContainer[];
+  containerIndex: SpanIndex;
+  proseIndex: SpanIndex;
+  /** Touchable fold spans, sorted by start line. */
+  spans: SelectionSpan[];
+  spanIndex: SpanIndex;
 }
 
 /** Sort spans once so a fold can be matched against many spans by binary search. */
@@ -168,6 +177,98 @@ function codeFoldKey(block: ScannedCodeBlock, fold: ScannedCodeFold): string {
   return `k${block.openLine}:${fold.index}`;
 }
 
+const selectionIndexCache = new WeakMap<ScannedDocument, SelectionIndex>();
+
+/**
+ * Everything in a selection query that only depends on the parsed document.
+ * Build it once per scan result instead of re-sorting containers, folds and
+ * code blocks on every cursor move.
+ */
+function getSelectionIndex(scanned: ScannedDocument): SelectionIndex {
+  const cached = selectionIndexCache.get(scanned);
+  if (cached) return cached;
+
+  const containerBlocks = mergeContainerBlocks(
+    scanned.quotedProseBlocks,
+    scanned.listProseBlocks,
+  );
+  const containerIndex = makeSpanIndex(containerBlocks);
+  const proseIndex = makeSpanIndex(
+    scanned.proseFolds.map((prose) => ({
+      startLine: prose.openLine,
+      endLine: prose.closeLine,
+    })),
+  );
+  const spans: SelectionSpan[] = [];
+
+  for (const container of containerBlocks) {
+    spans.push({
+      startLine: container.startLine,
+      endLine: container.endLine,
+      key: containerKey(container),
+    });
+  }
+  for (const prose of scanned.proseFolds) {
+    if (spanIndexContains(containerIndex, prose.openLine, prose.closeLine)) {
+      continue;
+    }
+    spans.push({
+      startLine: prose.openLine,
+      endLine: prose.closeLine,
+      key: proseKey(prose),
+    });
+  }
+  for (const block of scanned.blocks) {
+    if (block.folds.length === 0) continue;
+    if (spanIndexContains(containerIndex, block.openLine, block.closeLine)) {
+      continue;
+    }
+    if (spanIndexOverlaps(proseIndex, block.openLine, block.closeLine)) continue;
+    for (const fold of block.folds) {
+      spans.push({
+        startLine: fold.openLine,
+        endLine: fold.closeLine,
+        key: codeFoldKey(block, fold),
+      });
+    }
+  }
+  spans.sort((a, b) => a.startLine - b.startLine);
+  const index: SelectionIndex = {
+    containerBlocks,
+    containerIndex,
+    proseIndex,
+    spans,
+    // makeSpanIndex copies and sorts the array. Stable sorting keeps its order
+    // aligned with `spans` above, so the two prefix arrays can be queried.
+    spanIndex: makeSpanIndex(spans),
+  };
+  selectionIndexCache.set(scanned, index);
+  return index;
+}
+
+/**
+ * Add all spans intersecting any selection line range. Walk back from the
+ * last span starting before each range's end and stop as soon as the prefix
+ * maximum proves no earlier span can reach the range. Nested folds remain
+ * visible, but unrelated folds are never inspected.
+ */
+function collectTouchedSpans(
+  index: SelectionIndex,
+  lines: readonly LineRange[],
+): Set<string> {
+  const touched = new Set<string>();
+  for (const range of lines) {
+    let position = lastSpanStartingAtOrBefore(index.spanIndex.starts, range.to);
+    while (position >= 0) {
+      if ((index.spanIndex.maxEnds[position] ?? -1) < range.from) break;
+      const span = index.spans[position];
+      if (span && span.endLine >= range.from) touched.add(span.key);
+      position -= 1;
+    }
+  }
+  return touched;
+}
+
 /**
  * A block widget lives directly inside .cm-content, while the code block lines
  * themselves may be narrowed by a theme or snippet. Match an actual code line
@@ -185,6 +286,36 @@ function syncFoldWidths(view: EditorView): void {
   const contentLines = Array.from(
     view.contentDOM.querySelectorAll<HTMLElement>(contentLineSelector),
   );
+  const fallbackLine =
+    contentLines[0] ??
+    view.contentDOM.querySelector<HTMLElement>(".cm-line.HyperMD-codeblock");
+  const measurements = new Map<
+    HTMLElement | null,
+    { width: number; paddingLeft: string; paddingRight: string } | null
+  >();
+  const readMeasurement = (sample: HTMLElement | null) => {
+    if (measurements.has(sample)) return measurements.get(sample) ?? null;
+    if (!sample) {
+      measurements.set(null, null);
+      return null;
+    }
+    const style = getComputedStyle(sample);
+    const measurement = {
+      width: sample.getBoundingClientRect().width,
+      paddingLeft: style.paddingLeft,
+      paddingRight: style.paddingRight,
+    };
+    measurements.set(sample, measurement);
+    return measurement;
+  };
+
+  // Read every sample style before changing any fold style. Interleaving
+  // getBoundingClientRect/getComputedStyle with style mutations forces the
+  // browser to recalculate layout once per fold.
+  const pending: Array<{
+    fold: HTMLElement;
+    measurement: { width: number; paddingLeft: string; paddingRight: string } | null;
+  }> = [];
   for (const fold of foldElements) {
     const adjacent = [fold.previousElementSibling, fold.nextElementSibling].find(
       (node): node is HTMLElement =>
@@ -192,19 +323,20 @@ function syncFoldWidths(view: EditorView): void {
         node.instanceOf(HTMLElement) &&
         node.matches(contentLineSelector),
     );
-    const sample =
-      adjacent ??
-      contentLines[0] ??
-      view.contentDOM.querySelector<HTMLElement>(".cm-line.HyperMD-codeblock");
-    const width = sample?.getBoundingClientRect().width ?? 0;
-    const sampleStyle = sample ? getComputedStyle(sample) : null;
+    pending.push({
+      fold,
+      measurement: readMeasurement(adjacent ?? fallbackLine),
+    });
+  }
+
+  for (const { fold, measurement } of pending) {
     // A collapsed fold is inset by the padding of its containing code line.
     // Mirror that inset on the expanded block widget so its header text stays
     // in exactly the same place when the fold is toggled.
-    fold.style.setProperty("--fd-fold-pad-left", sampleStyle?.paddingLeft ?? "0px");
-    fold.style.setProperty("--fd-fold-pad-right", sampleStyle?.paddingRight ?? "0px");
-    if (width > 0) {
-      fold.style.width = `${width}px`;
+    fold.style.setProperty("--fd-fold-pad-left", measurement?.paddingLeft ?? "0px");
+    fold.style.setProperty("--fd-fold-pad-right", measurement?.paddingRight ?? "0px");
+    if (measurement && measurement.width > 0) {
+      fold.style.width = `${measurement.width}px`;
     } else {
       fold.style.removeProperty("width");
     }
@@ -579,20 +711,13 @@ class LivePreviewFoldWidget extends WidgetType {
     // A block widget is a direct child of .cm-content, while Obsidian code
     // lines can be narrowed by a theme (some use 90%). Match the width of an
     // actual code line instead of assuming that the content area is the same.
-    const syncWidth = (): void => {
-      if (wrap.isConnected) syncFoldWidths(view);
-    };
-    window.requestAnimationFrame(syncWidth);
-    const resizeObserver = new ResizeObserver(syncWidth);
-    resizeObserver.observe(view.contentDOM);
-    foldWidthObservers.set(wrap, resizeObserver);
+    this.controller.scheduleFoldWidths(view);
 
     return wrap;
   }
 
   override destroy(dom: HTMLElement): void {
-    foldWidthObservers.get(dom)?.disconnect();
-    foldWidthObservers.delete(dom);
+    void dom;
   }
 
   override ignoreEvent(): boolean {
@@ -609,6 +734,7 @@ class LivePreviewFoldWidget extends WidgetType {
  */
 class FloatingFoldCollapse {
   private readonly button: HTMLButtonElement;
+  private readonly widthObserver: ResizeObserver;
   private key: string | null = null;
   private frame = 0;
   private readonly onScroll = () => this.schedule();
@@ -634,6 +760,12 @@ class FloatingFoldCollapse {
       if (this.key) this.controller.toggle(this.view, this.key, false);
     });
     this.view.scrollDOM.addEventListener("scroll", this.onScroll, { passive: true });
+    // One observer per editor view. Every fold in the document shares it;
+    // requests are coalesced into the controller's per-view animation frame.
+    this.widthObserver = new ResizeObserver(() => {
+      this.controller.scheduleFoldWidths(this.view);
+    });
+    this.widthObserver.observe(this.view.contentDOM);
     this.schedule();
   }
 
@@ -706,6 +838,7 @@ class FloatingFoldCollapse {
       this.view.dom.ownerDocument.defaultView?.cancelAnimationFrame(this.frame);
     }
     this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
+    this.widthObserver.disconnect();
     this.button.remove();
   }
 }
@@ -720,6 +853,7 @@ export class LivePreviewController {
     clearOverrides: boolean;
   }>();
   private readonly setOpenEffect = StateEffect.define<SetOpenEffect>();
+  private readonly widthFrames = new WeakMap<EditorView, number>();
   private readonly docScanCache = new WeakMap<
     object,
     { language: string; data: ScannedDocument }
@@ -735,26 +869,37 @@ export class LivePreviewController {
       create: (state) => this.createValue(state, new Map()),
       update: (value, tr) => {
         let overrides = value.overrides;
-        let force = tr.docChanged;
+        let overridesCloned = false;
+        let explicitRebuild = false;
 
         for (const effect of tr.effects) {
           if (effect.is(setOpenEffect)) {
-            overrides = new Map(overrides);
+            // Expand-all can dispatch hundreds of effects in one transaction.
+            // Copy the map once, not once per key.
+            if (!overridesCloned) {
+              overrides = new Map(overrides);
+              overridesCloned = true;
+            }
             overrides.set(effect.value.key, effect.value.open);
-            force = true;
+            explicitRebuild = true;
           } else if (effect.is(rebuildEffect)) {
             // A settings refresh behaves like a fresh preview: manually opened
             // regions reset unless session memory is enabled. A layout sync,
             // by contrast, keeps in-editor overrides for this editor.
-            if (effect.value.clearOverrides) overrides = new Map();
-            force = true;
+            if (effect.value.clearOverrides) {
+              overrides = new Map();
+              overridesCloned = true;
+            }
+            explicitRebuild = true;
           }
         }
 
         const before = tr.startState.field(editorLivePreviewField, false);
         const after = tr.state.field(editorLivePreviewField, false);
-        if (before !== after) force = true;
-        if (!force && tr.selection) {
+        if (before !== after) explicitRebuild = true;
+
+        if (!tr.docChanged && !explicitRebuild) {
+          if (!tr.selection) return value;
           // Most cursor moves do not change which fold is being edited. The
           // renderer would produce the same replacements, so compare the
           // touched-fold signature before rebuilding anything.
@@ -763,10 +908,28 @@ export class LivePreviewController {
             const signature = scanned
               ? this.selectionLayout(tr.state, scanned).key
               : "";
-            if (signature !== value.selectionKey) force = true;
+            if (signature === value.selectionKey) return value;
+          }
+          return this.createValue(tr.state, overrides);
+        }
+
+        if (tr.docChanged && after === true && !explicitRebuild) {
+          // A text edit outside all structural ranges (and without a newline)
+          // cannot change the parse. Reuse both the scan and, when the
+          // selection still touches the same folds, the mapped decoration
+          // set instead of rebuilding every widget.
+          const reused = this.reuseScan(tr);
+          if (reused) {
+            const selection = this.selectionLayout(tr.state, reused);
+            if (selection.key === value.selectionKey) {
+              return {
+                overrides,
+                decorations: value.decorations.map(tr.changes),
+                selectionKey: selection.key,
+              };
+            }
           }
         }
-        if (!force) return value;
 
         return this.createValue(tr.state, overrides);
       },
@@ -789,11 +952,7 @@ export class LivePreviewController {
       EditorView.updateListener.of((update) => {
         if (update.docChanged) controller.completeDetailsOpening(update);
         if (!update.docChanged && !update.geometryChanged) return;
-        const win = update.view.dom.ownerDocument.defaultView;
-        if (!win) return;
-        win.requestAnimationFrame(() => {
-          if (update.view.dom.isConnected) syncFoldWidths(update.view);
-        });
+        controller.scheduleFoldWidths(update.view);
       }),
     ];
   }
@@ -828,6 +987,60 @@ export class LivePreviewController {
     }
   }
 
+  /**
+   * Try to reuse the previous scan for a same-line-count plain text edit.
+   * The pure guard conservatively rejects structure markers, container
+   * prefixes and lines inside (or next to) an existing fold, fence or
+   * container. Newlines and multi-line replacements always take the full
+   * scan path because their line coordinates cannot be reused.
+   */
+  private reuseScan(tr: Transaction): ScannedDocument | null {
+    if (tr.startState.doc.lines !== tr.newDoc.lines) return null;
+    const language = getUiLanguage();
+    const previous = this.docScanCache.get(tr.startState.doc);
+    if (!previous || previous.language !== language) return null;
+
+    const changes: ScanReuseChange[] = [];
+    let valid = true;
+    tr.changes.iterChanges((fromA, toA, fromB, toB) => {
+      if (!valid) return;
+      const oldLine = tr.startState.doc.lineAt(fromA).number - 1;
+      const oldEndLine = tr.startState.doc.lineAt(toA).number - 1;
+      const newLine = tr.newDoc.lineAt(fromB).number - 1;
+      const newEndLine = tr.newDoc.lineAt(toB).number - 1;
+      if (oldLine !== oldEndLine || newLine !== newEndLine || oldLine !== newLine) {
+        valid = false;
+        return;
+      }
+      changes.push({
+        line: oldLine,
+        oldText: tr.startState.doc.line(oldLine + 1).text,
+        newText: tr.newDoc.line(newLine + 1).text,
+      });
+    });
+    if (!valid || changes.length === 0) return null;
+    if (!canReuseScannedDocument(previous.data, changes)) return null;
+
+    this.docScanCache.set(tr.newDoc, { language, data: previous.data });
+    return previous.data;
+  }
+
+  /**
+   * Coalesce every width-sync source for one editor (its view update, content
+   * resize, and a newly mounted widget) into one animation frame. This also
+   * replaces the old one-ResizeObserver-per-fold fan-out.
+   */
+  scheduleFoldWidths(view: EditorView): void {
+    if (!view.dom.isConnected || this.widthFrames.has(view)) return;
+    const win = view.dom.ownerDocument.defaultView;
+    if (!win) return;
+    const frame = win.requestAnimationFrame(() => {
+      this.widthFrames.delete(view);
+      if (view.dom.isConnected) syncFoldWidths(view);
+    });
+    this.widthFrames.set(view, frame);
+  }
+
   private selectionLayout(
     state: EditorState,
     scanned: ScannedDocument,
@@ -836,53 +1049,13 @@ export class LivePreviewController {
       from: state.doc.lineAt(range.from).number - 1,
       to: state.doc.lineAt(range.to).number - 1,
     }));
-    const containerBlocks = mergeContainerBlocks(
-      scanned.quotedProseBlocks,
-      scanned.listProseBlocks,
-    );
-    const containerIndex = makeSpanIndex(containerBlocks);
-    const proseIndex = makeSpanIndex(
-      scanned.proseFolds.map((prose) => ({
-        startLine: prose.openLine,
-        endLine: prose.closeLine,
-      })),
-    );
-    const touched = new Set<string>();
-
-    for (const container of containerBlocks) {
-      if (
-        lineRangesTouching(lines, container.startLine, container.endLine)
-      ) {
-        touched.add(containerKey(container));
-      }
-    }
-    for (const prose of scanned.proseFolds) {
-      if (spanIndexContains(containerIndex, prose.openLine, prose.closeLine)) {
-        continue;
-      }
-      if (lineRangesTouching(lines, prose.openLine, prose.closeLine)) {
-        touched.add(proseKey(prose));
-      }
-    }
-    for (const block of scanned.blocks) {
-      if (block.folds.length === 0) continue;
-      if (spanIndexContains(containerIndex, block.openLine, block.closeLine)) {
-        continue;
-      }
-      if (spanIndexOverlaps(proseIndex, block.openLine, block.closeLine)) {
-        continue;
-      }
-      for (const fold of block.folds) {
-        if (lineRangesTouching(lines, fold.openLine, fold.closeLine)) {
-          touched.add(codeFoldKey(block, fold));
-        }
-      }
-    }
+    const index = getSelectionIndex(scanned);
+    const touched = collectTouchedSpans(index, lines);
 
     return {
-      containerBlocks,
-      containerIndex,
-      proseIndex,
+      containerBlocks: index.containerBlocks,
+      containerIndex: index.containerIndex,
+      proseIndex: index.proseIndex,
       touched,
       key: [...touched].sort().join("|"),
     };

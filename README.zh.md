@@ -272,9 +272,9 @@ $ echo $?
 
 ```bash
 npm install
-npm test             # 76 项单元与 DOM 测试
+npm test             # 86 项单元与 DOM 测试
 npm run check        # TypeScript 类型检查
-npm run benchmark    # 解析器耗时与宽松的回归预算
+npm run benchmark    # 解析器耗时、增量复用诊断与宽松的回归预算
 npm run build        # 生成根目录 main.js
 npm run dev          # 监听并增量构建（Obsidian 中重新加载插件后生效）
 npm run smoke:obsidian -- --port 9222  # 真实桌面界面检查，见下文
@@ -295,6 +295,7 @@ src/
 styles.css           折叠样式（阅读视图、Live Preview）
 tests/core.test.ts   解析器、国际化与命令辅助函数测试
 tests/settings.test.ts   设置数据读取测试
+tests/live-preview.test.ts   选区索引与多光标测试
 tests/fold-dom.test.ts   DOM 测试（happy-dom）
 tests/obsidian-stub.ts   Vitest 使用的最小 Obsidian 模块桩
 tests/fixtures/obsidian-smoke/   桌面冒烟检查使用的 Markdown 样例
@@ -312,9 +313,9 @@ CHANGELOG.zh.md      中文版本历史
 
 ### 测试
 
-`npm test` 现在有 76 项 Vitest 测试：解析器和辅助函数、设置数据读取，以及使用 happy-dom
-的折叠 DOM 共享辅助函数测试。CI 在每次推送和拉取请求时运行类型检查、单元测试、解析器
-基准、构建与打包检查。
+`npm test` 现在有 86 项 Vitest 测试：解析器和辅助函数、设置数据读取、Live Preview 选区索引，
+以及使用 happy-dom 的折叠 DOM 共享辅助函数测试。CI 在每次推送和拉取请求时运行类型检查、
+单元测试、解析器基准、构建与打包检查。
 
 如果要在真实 Obsidian 界面中验证，`npm run smoke:obsidian` 会通过 Chrome DevTools 协议
 驱动正在运行的桌面版 Obsidian。它共执行 31 项检查，覆盖阅读视图、Live Preview、嵌套折叠、
@@ -338,7 +339,7 @@ Obsidian 1.8.7 和 1.16.2 上验证过；更完整的功能组合仍以下方“
 
 ### 性能
 
-`npm run benchmark` 用 esbuild 打包纯解析代码，对一份确定性的合成教程计时：1,000 个正文折叠（120 KB）、400 个围栏代码块（239 KB）、100 个块引用折叠容器、100 个列表折叠容器，以及一份由 `scanDocument` 单遍扫描的 378 KB 混合文档。维护者 macOS 机器上的典型合计中位数约为 **16 ms**（外层正文约 1.4 ms、嵌套正文约 1.2 ms、代码围栏约 3.8 ms、块引用容器约 0.6 ms、列表容器约 0.6 ms、混合单遍扫描约 8.4 ms）。脚本会在合计中位数超过 250 ms 时失败，可用 `FOLD_BENCH_BUDGET_MS` 调整 CI 机器上的预算。这个基准覆盖 Obsidian 布局组件之前的解析工作，不包含浏览器渲染耗时。
+`npm run benchmark` 用 esbuild 打包纯解析代码，对一份确定性的合成教程计时：1,000 个正文折叠（120 KB）、400 个围栏代码块（239 KB）、100 个块引用折叠容器、100 个列表折叠容器，以及一份由 `scanDocument` 单遍扫描的 378 KB 混合文档。维护者 macOS 机器上的典型合计中位数约为 **16 ms**（外层正文约 1.3 ms、嵌套正文约 1.2 ms、代码围栏约 3.8 ms、块引用容器约 0.4 ms、列表容器约 0.3 ms、混合单遍扫描约 8.6 ms）。脚本会在合计中位数超过 250 ms 时失败，可用 `FOLD_BENCH_BUDGET_MS` 调整 CI 机器上的预算。它还会输出两个不计入预算的诊断：378 KB 文档上的同一行**复用守卫**每次编辑约 5 µs；完整扫描 1.1 MB 文档约 30 ms。这些只覆盖 Obsidian 布局组件之前的解析工作，不含完整的浏览器渲染耗时。
 
 ### 本地化约定
 

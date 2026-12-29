@@ -11,6 +11,15 @@ export function setIcon(element: HTMLElement, icon: string): void {
   element.setAttribute("data-icon", icon);
 }
 
+export class Component {}
+export class Notice {
+  constructor(..._arguments: unknown[]) {}
+}
+export const MarkdownRenderer = {
+  renderMarkdown: async () => {},
+};
+export const editorInfoField = {};
+export const editorLivePreviewField = {};
 export class PluginSettingTab {}
 export class Setting {}
 export class App {}

@@ -4,6 +4,7 @@ import { getLanguage } from "obsidian";
 import {
   DEFAULT_TITLES,
   buildFoldSnippet,
+  canReuseScannedDocument,
   countLines,
   detailsSkeleton,
   findPastedRange,
@@ -1246,6 +1247,92 @@ describe("scanDocument", () => {
     const result = scanDocument(anon, "正文", "代码");
     expect(result.proseFolds[0]?.title).toBe("正文");
     expect(result.blocks[0]?.folds[0]?.title).toBe("代码");
+  });
+});
+
+describe("canReuseScannedDocument", () => {
+  const source = [
+    "Introduction",
+    "",
+    "<details>",
+    "<summary>Output</summary>",
+    "The **body** stays rendered.",
+    "</details>",
+    "",
+    "Closing paragraph",
+  ].join("\n");
+  const scanned = scanDocument(source);
+
+  it("reuses the scan for a text edit on an unrelated line", () => {
+    expect(
+      canReuseScannedDocument(scanned, [
+        { line: 0, oldText: "Introduction", newText: "A longer introduction" },
+        { line: 7, oldText: "Closing paragraph", newText: "Closing sentence" },
+      ]),
+    ).toBe(true);
+    expect(canReuseScannedDocument(scanned, [])).toBe(true);
+  });
+
+  it("does not reuse an edit inside the fold or its adjacent boundaries", () => {
+    for (const line of [1, 2, 3, 4, 5, 6]) {
+      const oldText = source.split("\n")[line] ?? "";
+      expect(
+        canReuseScannedDocument(scanned, [
+          { line, oldText, newText: `${oldText} changed` },
+        ]),
+      ).toBe(false);
+    }
+  });
+
+  it("does not reuse when the edit can change a marker or container prefix", () => {
+    expect(
+      canReuseScannedDocument(scanned, [
+        { line: 7, oldText: "Closing paragraph", newText: "<details>" },
+      ]),
+    ).toBe(false);
+    expect(
+      canReuseScannedDocument(scanned, [
+        { line: 7, oldText: "Closing paragraph", newText: "```bash" },
+      ]),
+    ).toBe(false);
+    expect(
+      canReuseScannedDocument(scanned, [
+        { line: 0, oldText: "Introduction", newText: "> Introduction" },
+      ]),
+    ).toBe(false);
+    expect(
+      canReuseScannedDocument(scanned, [
+        { line: 0, oldText: "Introduction", newText: "<!-- note" },
+      ]),
+    ).toBe(false);
+  });
+
+  it("does not reuse edits inside a fenced code block", () => {
+    const codeSource = [
+      "Before",
+      "",
+      "```bash",
+      "echo one",
+      "<details>",
+      "<summary>Output</summary>",
+      "hidden",
+      "</details>",
+      "echo two",
+      "```",
+      "",
+      "After",
+    ].join("\n");
+    const codeScan = scanDocument(codeSource);
+    expect(
+      canReuseScannedDocument(codeScan, [
+        { line: 3, oldText: "echo one", newText: "echo three" },
+      ]),
+    ).toBe(false);
+    expect(
+      canReuseScannedDocument(codeScan, [
+        { line: 11, oldText: "After", newText: "After edit" },
+      ]),
+    ).toBe(true);
   });
 });
 

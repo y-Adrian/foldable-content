@@ -2,6 +2,12 @@
 
 All notable changes to Foldable Content. The latest released version is 0.6.3.
 
+## Unreleased
+
+- Reduce per-edit work in Live Preview: plain same-line edits reuse the previous document scan instead of scanning the whole note (when the change cannot affect fold or container syntax), selection-only moves reuse a cached span index and avoid a second index build, bulk fold-state overrides clone the transaction map once, and width synchronization uses one per-view resize observer with coalesced animation frames instead of one observer per fold.
+- Cache Reading-view reflow scan results and line/details indexes, and batch width reads before style writes.
+- Add 10 Vitest tests (86 total), including cached selection-index, multi-cursor, and scan-reuse guard coverage. Extend `npm run benchmark` with same-line reuse and 1.1 MB large-document diagnostics.
+
 ## 0.6.3 — 2026-12-28
 
 - Speed up parsing and Live Preview rendering: fold scanners now share one split/comment-mask pass, `scanDocument` finds all fold ranges in a single pass, list-container lookup is linear, and Live Preview no longer rescans the document or rebuilds fold decorations for selection-only changes. The 378 KB mixed benchmark now scans in ~8.4 ms; the 800-list-container stress case drops from ~161 ms to ~1.6 ms.
