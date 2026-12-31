@@ -23,3 +23,9 @@ export const editorLivePreviewField = {};
 export class PluginSettingTab {}
 export class Setting {}
 export class App {}
+
+export class Scope {
+  constructor(_parent?: Scope) {}
+  register(): unknown { return {}; }
+  unregister(_handler: unknown): void {}
+}

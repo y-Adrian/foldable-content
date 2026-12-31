@@ -21,7 +21,6 @@ import {
   normaliseCodeSource,
   normaliseLanguage,
   parseCodeBlock,
-  scanFencedCodeBlocks,
   scanProseFolds,
   shouldSuggestFoldForPaste,
   skeletonCursorPosition,
@@ -34,10 +33,14 @@ import {
   getUiLanguage,
   t,
 } from "./i18n";
-import { addFoldCollapseControl, enhanceNestedProseFolds } from "./foldDom";
-import { resolveFoldEditorTarget } from "./foldEditor";
+import {
+  addFoldCollapseControl,
+  addFoldEditControl,
+  enhanceNestedProseFolds,
+} from "./foldDom";
+import { lineStartOffset, resolveFoldEditorTarget } from "./foldEditor";
+import { beginInlineProseEdit } from "./inlineFoldEditor";
 import { LivePreviewController } from "./livePreview";
-import { VisualFoldEditorModal } from "./visualFoldEditor";
 import {
   DEFAULT_SETTINGS,
   FoldableDetailsSettingTab,
@@ -278,53 +281,6 @@ export default class FoldableDetailsPlugin extends Plugin {
           editor.replaceSelection(snippet.text);
         }
         editor.setCursor(skeletonCursorPosition(snippet, cursor.line));
-      },
-    });
-
-    this.addCommand({
-      id: "open-visual-fold-editor",
-      name: t("可视化编辑折叠", "Edit fold visually"),
-      hotkeys: [{ modifiers: ["Mod", "Alt"], key: "e" }],
-      editorCallback: (editor) => {
-        const source = editor.getValue();
-        const from = editor.posToOffset(editor.getCursor("from"));
-        const to = editor.posToOffset(editor.getCursor("to"));
-        const target = resolveFoldEditorTarget(source, from, to, {
-          defaultOpen: this.settings.defaultOpen,
-          proseDefaultTitle: defaultTitle("fold"),
-          codeDefaultTitle: defaultTitle("fold-code"),
-        });
-        new VisualFoldEditorModal(this.app, {
-          target,
-          sourcePath: this.app.workspace.getActiveFile()?.path ?? "",
-          onSave: (markdown) => {
-            editor.replaceRange(
-              markdown,
-              editor.offsetToPos(target.from),
-              editor.offsetToPos(target.to),
-            );
-            // Leave the caret after the closing tag so Live Preview shows the
-            // saved fold as a card rather than opening it for raw editing.
-            const endPosition = editor.offsetToPos(target.from + markdown.length);
-            let cursorLine = endPosition.line;
-            if (
-              endPosition.ch === editor.getLine(endPosition.line).length &&
-              cursorLine < editor.lastLine()
-            ) {
-              cursorLine += 1;
-            }
-            // If the edited fold lives inside a fenced code block, place the
-            // caret after that whole block. Otherwise Obsidian keeps the code
-            // block in its raw editing style just because the caret is inside.
-            const afterSource = editor.getValue();
-            const enclosing = scanFencedCodeBlocks(afterSource).find(
-              (block) => cursorLine >= block.openLine && cursorLine <= block.closeLine,
-            );
-            if (enclosing) cursorLine = Math.min(enclosing.closeLine + 1, editor.lastLine());
-            editor.setCursor({ line: cursorLine, ch: 0 });
-            editor.focus();
-          },
-        }).open();
       },
     });
 
@@ -744,6 +700,10 @@ export default class FoldableDetailsPlugin extends Plugin {
         wrapper.appendChild(details);
       }
 
+      addFoldEditControl(details, spec.title, () => {
+        this.beginReadingFoldEdit(details, spec.openLine, ctx.sourcePath);
+      });
+
       // Reading view is reused when switching notes. Re-read the state of the
       // same fold and ignore the synthetic toggle events that assignment can
       // produce, so a settings change or pane switch cannot look like a click.
@@ -789,6 +749,62 @@ export default class FoldableDetailsPlugin extends Plugin {
     // wrapper above.
     enhanceNestedProseFolds(sizer);
     this.scheduleReadingFoldOverlayRefresh();
+  }
+
+  /**
+   * Edit a rendered Reading-view prose fold in place. The inline editor owns
+   * the DOM while it is open; only its Save button writes the new Markdown
+   * back to the note.
+   */
+  private beginReadingFoldEdit(
+    details: HTMLDetailsElement,
+    openLine: number,
+    sourcePath: string,
+  ): void {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (!view) return;
+    const source = view.getViewData();
+    const start = lineStartOffset(source, openLine);
+    const target = resolveFoldEditorTarget(source, start, start, {
+      defaultOpen: this.settings.defaultOpen,
+      proseDefaultTitle: defaultTitle("fold"),
+      codeDefaultTitle: defaultTitle("fold-code"),
+    });
+    if (target.mode !== "edit-prose") return;
+
+    beginInlineProseEdit(details, {
+      app: this.app,
+      target,
+      onSave: (markdown) => {
+        void this.writeReadingFoldEdit(view, sourcePath, openLine, markdown);
+      },
+    });
+  }
+
+  private async writeReadingFoldEdit(
+    view: MarkdownView,
+    sourcePath: string,
+    openLine: number,
+    markdown: string,
+  ): Promise<void> {
+    const file = view.file;
+    if (!file || file.path !== sourcePath) return;
+    await this.app.vault.process(file, (text) => {
+      const start = lineStartOffset(text, openLine);
+      const current = resolveFoldEditorTarget(text, start, start, {
+        defaultOpen: this.settings.defaultOpen,
+        proseDefaultTitle: defaultTitle("fold"),
+        codeDefaultTitle: defaultTitle("fold-code"),
+      });
+      if (current.mode !== "edit-prose") return text;
+      return text.slice(0, current.from) + markdown + text.slice(current.to);
+    });
+    try {
+      view.previewMode.rerender(true);
+    } catch {
+      // The vault change already asks Obsidian to rerender; this is merely
+      // an explicit refresh for versions where the preview caches sections.
+    }
   }
 
   private processCodeBlocks(

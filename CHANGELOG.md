@@ -2,6 +2,12 @@
 
 All notable changes to Foldable Content. The latest released version is 0.6.5.
 
+## Unreleased
+
+- Replace the separate **Edit fold visually** dialog with in-place editing: a pencil button in a rendered prose fold's summary opens a **Title** input and a **Content (Markdown)** textarea inside that fold in both Reading view and Live Preview. **Save** / ⌘/Ctrl+Enter writes back only that fold; **Cancel** / Esc discards the draft. The old dialog command and its default shortcut are removed; the code-block fold pencil still reveals its source for editing.
+- Add 2 tests for line-start offsets (98 total).
+- Stabilize the desktop smoke check by waiting for the settled top-level Reading-view fold before clicking its summary.
+
 ## 0.6.5 — 2026-12-31
 
 - Add **Edit fold visually**, a dialog for editing a prose or code-block fold's title, content, and initial expanded state with a live Markdown/code preview. It edits the innermost fold under the cursor, wraps a selection, or inserts a new fold; default shortcut ⌥⌘E / Ctrl+Alt+E.

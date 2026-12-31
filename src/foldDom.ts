@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import { defaultTitle, foldActionLabel } from "./i18n";
+import { defaultTitle, foldActionLabel, t } from "./i18n";
 
 /**
  * Add the same explicit Collapse affordance used by top-level folds. The
@@ -75,4 +75,33 @@ export function enhanceNestedProseFolds(root: HTMLElement): void {
       summary.textContent?.trim() || defaultTitle("fold"),
     );
   }
+}
+
+/** Add an in-place Edit control to a rendered fold summary. */
+export function addFoldEditControl(
+  details: HTMLDetailsElement,
+  title: string,
+  onEdit: () => void,
+): void {
+  const summary = details.querySelector<HTMLElement>(":scope > summary");
+  if (!summary || summary.querySelector(":scope > .fd-fold-edit")) return;
+
+  const edit = createEl("button", {
+    cls: "fd-fold-edit clickable-icon",
+    attr: {
+      type: "button",
+      "aria-label": t(`编辑：${title}`, `Edit ${title}`),
+      "data-tooltip-position": "top",
+    },
+  });
+  setIcon(edit, "pencil");
+  edit.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onEdit();
+  });
+  edit.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+  });
+  summary.appendChild(edit);
 }

@@ -62,6 +62,12 @@ function lineStartsOf(source: string): number[] {
   return starts;
 }
 
+/** Character offset of the start of a zero-based line in the note. */
+export function lineStartOffset(source: string, lineIndex: number): number {
+  const starts = lineStartsOf(source);
+  return starts[Math.max(0, Math.min(lineIndex, starts.length - 1))] ?? 0;
+}
+
 /** Index of the line containing a character offset. */
 function lineAtOffset(starts: readonly number[], offset: number): number {
   let low = 0;

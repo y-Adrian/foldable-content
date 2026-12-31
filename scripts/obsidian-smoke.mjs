@@ -244,7 +244,13 @@ async function smokeInPage(fixturesInPage, options) {
     await openNote("top-level.md", "preview");
     await waitFor("Reading view top-level folds", () => {
       const pv = preview();
-      return pv?.querySelectorAll("details.fd-reading-prose").length === 1
+      // The reading postprocessor first enhances a transient native fold
+      // (`fd-native-prose`) before the source-aware reflow replaces it with
+      // the plugin-rendered top-level `details`. Wait for the settled fold:
+      // otherwise the later summary click can target a detached element.
+      return pv?.querySelectorAll(
+        "details.fd-reading-prose:not(.fd-native-prose)",
+      ).length === 1
         && pv.querySelectorAll("details.fd-code-fold").length === 1;
     });
     check("Reading view: prose and code folds exist", true);
@@ -257,7 +263,9 @@ async function smokeInPage(fixturesInPage, options) {
     await waitFor("collapse-all in Reading", () => runState().every((open) => !open));
     check("Reading view: collapse-all closes both folds", true);
 
-    let prose = preview().querySelector("details.fd-reading-prose");
+    // Query after the settled fold check and bulk command; a lazy reflow can
+    // replace the summary element and invalidate an earlier local reference.
+    const prose = preview().querySelector("details.fd-reading-prose");
     prose.querySelector(":scope > summary").click();
     await waitFor("prose fold open after summary click", () => {
       return prose.open && prose.querySelector(".fd-prose-content")?.textContent.includes("Body with bold") === true;

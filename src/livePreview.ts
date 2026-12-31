@@ -44,7 +44,13 @@ import {
   foldActionLabel,
   getUiLanguage,
 } from "./i18n";
-import { addFoldCollapseControl, enhanceNestedProseFolds } from "./foldDom";
+import {
+  addFoldCollapseControl,
+  addFoldEditControl,
+  enhanceNestedProseFolds,
+} from "./foldDom";
+import { resolveFoldEditorTarget } from "./foldEditor";
+import { beginInlineProseEdit } from "./inlineFoldEditor";
 import type { FoldableDetailsSettings } from "./settings";
 
 /** The part of the plugin the Live Preview extension needs. */
@@ -391,7 +397,7 @@ class LivePreviewProseWidget extends WidgetType {
     );
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const details = createEl("details", { cls: "fd-prose fd-lp-prose" });
     details.open = this.initialOpen;
     details.dataset.fdKey = this.stateKey;
@@ -401,6 +407,39 @@ class LivePreviewProseWidget extends WidgetType {
       text: this.block.title,
     });
     addFoldCollapseControl(details, this.block.title);
+    addFoldEditControl(details, this.block.title, () => {
+      const source = view.state.doc.toString();
+      const line = view.state.doc.line(this.block.openLine + 1);
+      const target = resolveFoldEditorTarget(source, line.from, line.from, {
+        defaultOpen: this.host.settings.defaultOpen,
+        proseDefaultTitle: defaultTitle("fold"),
+        codeDefaultTitle: defaultTitle("fold-code"),
+      });
+      if (target.mode !== "edit-prose") return;
+      beginInlineProseEdit(details, {
+        app: this.host.app,
+        target,
+        onSave: (markdown, savedTarget) => {
+          view.dispatch({
+            changes: {
+              from: savedTarget.from,
+              to: savedTarget.to,
+              insert: markdown,
+            },
+            userEvent: "input",
+          });
+          const end = savedTarget.from + markdown.length;
+          const endLine = view.state.doc.lineAt(end);
+          const afterEnd =
+            endLine.to < view.state.doc.length ? endLine.to + 1 : endLine.to;
+          view.dispatch({
+            selection: { anchor: afterEnd },
+            scrollIntoView: true,
+          });
+          view.focus();
+        },
+      });
+    });
 
     const content = details.createDiv({
       cls: "fd-prose-content markdown-rendered",

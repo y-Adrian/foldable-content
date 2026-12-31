@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFoldEditorMarkdown,
+  lineStartOffset,
   resolveFoldEditorTarget,
   type FoldEditorResolveOptions,
 } from "../src/foldEditor";
@@ -309,5 +310,20 @@ describe("visual fold editor targets", () => {
     expect(source.slice(target.from, target.to)).toBe(
       "<details open>\r\n<summary>Log</summary>\r\nold output\r\n</details>",
     );
+  });
+});
+
+describe("lineStartOffset", () => {
+  it("maps zero-based line numbers to offsets for LF and CRLF sources", () => {
+    expect(lineStartOffset("one\ntwo\nthree", 0)).toBe(0);
+    expect(lineStartOffset("one\ntwo\nthree", 1)).toBe(4);
+    expect(lineStartOffset("one\ntwo\nthree", 2)).toBe(8);
+    expect(lineStartOffset("one\r\ntwo\r\nthree", 1)).toBe(5);
+  });
+
+  it("clamps line numbers at both ends of the document", () => {
+    expect(lineStartOffset("one\ntwo", -4)).toBe(0);
+    expect(lineStartOffset("one\ntwo", 99)).toBe(4);
+    expect(lineStartOffset("", 3)).toBe(0);
   });
 });

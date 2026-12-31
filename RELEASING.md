@@ -45,7 +45,7 @@ gh release create 0.6.5 \
   release/foldable-content-0.6.5.zip \
   release/foldable-content-demo-vault-0.6.5.zip \
   --title "0.6.5" \
-  --notes "Feature release: add a visual fold editor for editing fold titles, content, and initial open state in place, with a live Markdown/code preview. 96 tests pass; verified on Obsidian 1.8.7 and 1.16.2."
+  --notes "Feature release: edit rendered prose folds in place from the pencil button in the summary, with inline title and Markdown body fields. 98 tests pass; verified on Obsidian 1.8.7 and 1.16.2."
 ```
 
 检查 Release 页面，确认 tag 是 `0.6.5`，并且资产列表中能看到三个独立文件和两个 ZIP。
