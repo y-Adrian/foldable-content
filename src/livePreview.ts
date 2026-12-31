@@ -417,7 +417,10 @@ class LivePreviewProseWidget extends WidgetType {
       beginInlineProseEdit(details, {
         app: this.host.app,
         target,
-        onSave: (markdown, savedTarget) => {
+        onSave: (markdown, savedTarget, collapse) => {
+          // Remember the arrow-triggered collapse before the document change
+          // rebuilds this widget; otherwise its old open state would win.
+          if (collapse) this.host.rememberState(this.stateKey, false);
           view.dispatch({
             changes: {
               from: savedTarget.from,

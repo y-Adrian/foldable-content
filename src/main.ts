@@ -926,7 +926,10 @@ export default class FoldableDetailsPlugin extends Plugin {
     beginInlineProseEdit(details, {
       app: this.app,
       target,
-      onSave: (markdown) => {
+      onSave: (markdown, _savedTarget, collapse) => {
+        if (collapse) {
+          this.rememberState(makeProseFoldKey(sourcePath, openLine), false);
+        }
         void this.writeReadingFoldEdit(view, sourcePath, openLine, markdown);
       },
     });

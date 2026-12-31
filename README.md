@@ -43,7 +43,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 Foldable Content is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/foldable-content). Install it from **Settings → Community plugins → Browse**, or open the directory page and choose **Install**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.6.6 was tested on macOS desktop with Obsidian 1.8.7 (the minimum supported version) and 1.16.2; the 1.16.2 pass also included line numbers in Live Preview and the Code Block Numbers plugin. The 31-check desktop smoke suite passes on both versions. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
+Requires Obsidian **1.8.7 or later**. Version 0.6.6 was tested on macOS desktop with Obsidian 1.8.7 (the minimum supported version) and 1.16.2; the 1.16.2 pass also included line numbers in Live Preview and the Code Block Numbers plugin. The 31-check desktop smoke suite passed on both versions; the current suite adds two inline-editing checks (33 total) and was verified on 1.16.2. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
 
 ## Usage
 
@@ -90,6 +90,7 @@ Indentation and attributes are preserved, and the same completion works inside f
 In both **Reading view** and **Live Preview**, a rendered prose fold has a labeled pencil **Edit** button in its summary row. Click the button, or run **Foldable Content: Edit the fold at the cursor** with the cursor inside a prose fold, to turn that fold into an inline editor: the summary becomes a **Title** input and the body becomes a **Content (Markdown)** textarea. The rest of the note stays visible around it.
 
 - **Save** or ⌘/Ctrl+Enter writes the new title and body back to the same `<details>` block, closes the editor, and moves the cursor outside the fold so it renders again. Only the summary and body are replaced; the fold's explicit `open` attribute and the surrounding blank lines and code fences are kept.
+- While editing, clicking the disclosure arrow at the left of the title also saves the current draft and collapses the fold. Clicking inside the title input only places the text cursor there.
 - **Cancel** or Esc closes the editor without changing the note. Plain Enter in the title input moves focus to the body without saving.
 - The body accepts ordinary Markdown. After saving, the result is rendered in the fold; headings, bold text, lists, and links appear as Markdown rather than raw source.
 - The **Edit** button is added to top-level prose folds. A fold nested inside another fold or inside a blockquote, callout, or list still renders, but has no inline editor; switch to Source mode to edit that source.
@@ -329,8 +330,8 @@ CI runs the unit tests, the parser benchmark, the type check, the build, and the
 check on every push and pull request.
 
 For the actual Obsidian UI, `npm run smoke:obsidian` drives a running desktop Obsidian over
-the Chrome DevTools Protocol. It exercises 31 checks across Reading view, Live Preview,
-nested folds, container folds, blockquoted code folds, bulk commands, and the settings tab.
+the Chrome DevTools Protocol. It exercises 33 checks across Reading view, Live Preview,
+inline editing, nested folds, container folds, blockquoted code folds, bulk commands, and the settings tab.
 It creates a temporary `Foldable Smoke/` folder in the active vault and removes it when
 finished, so **use a disposable vault**.
 
@@ -347,9 +348,10 @@ finished, so **use a disposable vault**.
 3. Keep the Obsidian window visible and in front (Reading view renders lazily), then run
    `npm run smoke:obsidian -- --port 9222`. `OBSIDIAN_DEBUG_PORT` works too.
 
-The smoke script prints each passed check and exits non-zero on the first failure. It was
-verified on macOS desktop with Obsidian 1.8.7 and 1.16.2; the broader support matrix still
-relies on the version-specific checks described under Support scope.
+The smoke script prints each passed check and exits non-zero on the first failure. The
+current suite was verified on macOS desktop with Obsidian 1.16.2; the earlier 31-check
+run also passed on 1.8.7. The broader support matrix still relies on the version-specific
+checks described under Support scope.
 
 ### Performance
 

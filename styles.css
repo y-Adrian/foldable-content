@@ -711,7 +711,7 @@ details.fd-prose > summary .fd-fold-edit:focus-visible {
 
 details.fd-prose.fd-inline-editing > summary {
   background: var(--background-modifier-hover);
-  cursor: default;
+  cursor: pointer;
   gap: 4px;
 }
 
@@ -721,6 +721,7 @@ details.fd-prose.fd-inline-editing > summary {
   border-radius: var(--radius-s, 5px);
   box-sizing: border-box;
   color: var(--text-normal);
+  cursor: text;
   flex: 1 1 auto;
   font: inherit;
   font-size: var(--font-ui-medium);

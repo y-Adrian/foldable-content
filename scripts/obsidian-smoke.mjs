@@ -167,7 +167,7 @@ async function smokeInPage(fixturesInPage, options) {
     const deadline = performance.now() + timeout;
     while (performance.now() < deadline) {
       try {
-        const value = predicate();
+        const value = await predicate();
         if (value) return value;
       } catch {
         // The view can still be swapping its DOM; keep polling.
@@ -443,6 +443,75 @@ async function smokeInPage(fixturesInPage, options) {
         && source().querySelectorAll("details.fd-code-fold").length === 1,
     );
     check("Live Preview: blockquoted code fold is rendered inside its blockquote", true);
+
+    // ── 7. Inline prose editing: the summary arrow saves and collapses ────────
+    await openNote("inline-edit.md", "preview");
+    await waitFor("Reading view inline-edit fold", () => {
+      const folds = preview()?.querySelectorAll(
+        "details.fd-reading-prose:not(.fd-native-prose)",
+      );
+      return folds?.length === 1 && folds[0].querySelector(".fd-fold-edit") !== null;
+    });
+    preview().querySelector("details.fd-reading-prose:not(.fd-native-prose) .fd-fold-edit").click();
+    await waitFor(
+      "Reading view inline editor opens",
+      () => preview()?.querySelector("details.fd-reading-prose.fd-inline-editing") !== null,
+    );
+    let inlineFold = preview().querySelector("details.fd-inline-editing");
+    inlineFold.querySelector(".fd-inline-fold-title").value = "Reading saved title";
+    inlineFold.querySelector(".fd-inline-fold-body").value = "Reading saved body";
+    inlineFold.querySelector(":scope > summary").click();
+    await waitFor("Reading view summary arrow saves and collapses inline edit", () => {
+      const next = preview()?.querySelector(
+        "details.fd-reading-prose:not(.fd-native-prose)",
+      );
+      return !preview()?.querySelector(".fd-inline-editing")
+        && next?.open === false
+        && next.querySelector(":scope > summary")?.textContent.includes("Reading saved title");
+    });
+    let inlineNote = await app.vault.read(app.vault.getAbstractFileByPath(filePath("inline-edit.md")));
+    check(
+      "Reading view: summary arrow saves changed title/body and collapses the fold",
+      inlineNote.includes("<summary>Reading saved title</summary>")
+        && inlineNote.includes("Reading saved body"),
+    );
+
+    await openNote("inline-edit.md", "source");
+    await waitFor("Live Preview inline-edit fold", () => {
+      const folds = source()?.querySelectorAll("details.fd-lp-prose");
+      return folds?.length === 1 && folds[0].querySelector(".fd-fold-edit") !== null;
+    });
+    source().querySelector("details.fd-lp-prose .fd-fold-edit").click();
+    await waitFor(
+      "Live Preview inline editor opens",
+      () => source()?.querySelector("details.fd-lp-prose.fd-inline-editing") !== null,
+    );
+    inlineFold = source().querySelector("details.fd-lp-prose.fd-inline-editing");
+    inlineFold.querySelector(".fd-inline-fold-title").value = "Live Preview saved title";
+    inlineFold.querySelector(".fd-inline-fold-body").value = "Live Preview saved body";
+    inlineFold.querySelector(":scope > summary").click();
+    await waitFor("Live Preview summary arrow saves and collapses inline edit", () => {
+      const next = source()?.querySelector("details.fd-lp-prose");
+      return !source()?.querySelector(".fd-inline-editing")
+        && next?.open === false
+        && next.querySelector(":scope > summary")?.textContent.includes("Live Preview saved title");
+    });
+    // Live Preview writes through a CodeMirror dispatch, so the disk write is
+    // debounced independently from the DOM update above. Wait for it before
+    // reading the note back.
+    await waitFor("Live Preview inline edit saved to disk", async () => {
+      const note = await app.vault.read(
+        app.vault.getAbstractFileByPath(filePath("inline-edit.md")),
+      );
+      return note.includes("<summary>Live Preview saved title</summary>")
+        && note.includes("Live Preview saved body");
+    });
+    inlineNote = await app.vault.read(app.vault.getAbstractFileByPath(filePath("inline-edit.md")));
+    check(
+      "Live Preview: summary arrow saves changed title/body and collapses the fold",
+      inlineNote.includes("<summary>Live Preview saved title</summary>")
+        && inlineNote.includes("Live Preview saved body"),
+    );
 
     // A quick check that the settings tab is registered and can be activated.
     // Newer Obsidian versions render Settings in a separate window, so inspect

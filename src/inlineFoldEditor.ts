@@ -15,7 +15,15 @@ export interface InlineProseEditorOptions {
   target: FoldEditorTarget;
   /** Used for a temporary Obsidian keymap scope while editing. */
   app: App;
-  onSave: (markdown: string, target: FoldEditorTarget) => void;
+  /**
+   * Persist the draft. `collapse` is true when the user saves through the
+   * summary disclosure arrow and expects the saved fold to close immediately.
+   */
+  onSave: (
+    markdown: string,
+    target: FoldEditorTarget,
+    collapse?: boolean,
+  ) => void;
 }
 
 /**
@@ -114,23 +122,24 @@ export function beginInlineProseEdit(
   });
   content.replaceChildren(editor);
 
-  // A click inside <summary> would normally toggle the details. While the
-  // title field is there, clicks belong to the field, not to the disclosure.
-  const preventSummaryToggle = (event: MouseEvent) => {
-    if (details.classList.contains("fd-inline-editing")) {
-      event.preventDefault();
-    }
+  // While editing, the summary still exposes its left disclosure arrow. A
+  // click there saves the draft and collapses the fold; clicks inside the
+  // title field must stay in the field instead of toggling the details.
+  const handleSummaryClick = (event: MouseEvent) => {
+    if (!details.classList.contains("fd-inline-editing")) return;
+    event.preventDefault();
+    if (event.target === summaryEl) finish(false, true);
   };
-  summary.addEventListener("click", preventSummaryToggle);
+  summary.addEventListener("click", handleSummaryClick);
 
-  function finish(restore: boolean): void {
+  function finish(restore: boolean, collapse = false): void {
     if (done) return;
     done = true;
     keymap.popScope(scope);
     scope.unregister(saveHandler);
     scope.unregister(cancelHandler);
     details.classList.remove("fd-inline-editing");
-    summaryEl.removeEventListener("click", preventSummaryToggle);
+    summaryEl.removeEventListener("click", handleSummaryClick);
     if (originalSummaryLabel === null) summaryEl.removeAttribute("aria-label");
     else summaryEl.setAttribute("aria-label", originalSummaryLabel);
 
@@ -146,7 +155,10 @@ export function beginInlineProseEdit(
       body: bodyInput.value,
       open: target.open,
     });
-    options.onSave(markdown, target);
+    // Close synchronously so the fold does not flicker open while the caller
+    // persists the Markdown and rebuilds its view widget.
+    if (collapse) details.open = false;
+    options.onSave(markdown, target, collapse);
   }
 
   cancel.addEventListener("click", () => finish(true));
