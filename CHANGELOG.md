@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Foldable Content. The latest released version is 0.6.4.
+All notable changes to Foldable Content. The latest released version is 0.6.5.
 
-## Unreleased
+## 0.6.5 — 2026-12-31
 
 - Add **Edit fold visually**, a dialog for editing a prose or code-block fold's title, content, and initial expanded state with a live Markdown/code preview. It edits the innermost fold under the cursor, wraps a selection, or inserts a new fold; default shortcut ⌥⌘E / Ctrl+Alt+E.
 - Add 10 Vitest tests for visual-editor target resolution (96 total).

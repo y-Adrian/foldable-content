@@ -27,7 +27,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 ### 先试用演示仓库
 
-1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.6.4.zip)。
+1. 下载并解压 [演示仓库压缩包](release/foldable-content-demo-vault-0.6.5.zip)。
 2. 在 Obsidian 中选择 **打开文件夹作为仓库 / Open folder as vault**，选中解压得到的 `foldable-content-demo-vault` 文件夹。
 3. 第一次打开时，Obsidian 会询问是否信任该仓库的插件，选择 **Trust author and enable plugins**；如果选择受限模式，插件不会运行。
 4. 打开笔记 `折叠示例.md`，点击折叠标题即可展开或折叠。
@@ -37,7 +37,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 ### 安装到现有仓库
 
 1. 关闭 Obsidian（或确认已经备份原有同名插件）。
-2. 下载并解压 [插件压缩包](release/foldable-content-0.6.4.zip)，把其中的 `foldable-content` 文件夹放到：
+2. 下载并解压 [插件压缩包](release/foldable-content-0.6.5.zip)，把其中的 `foldable-content` 文件夹放到：
 
    ```text
    <你的仓库>/.obsidian/plugins/foldable-content/
@@ -49,7 +49,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 Foldable Content 已在 [Obsidian 社区目录](https://community.obsidian.md/plugins/foldable-content) 上架。可以在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装，或打开目录页点击 **Install**。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.6.4 已在 macOS 桌面版的最低支持版本 **1.8.7** 和 **1.16.2** 上实际验证；1.16.2 的检查还包括 Live Preview 的行号显示和 Code Block Numbers 插件。31 项桌面冒烟检查在两个版本上均通过。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
+要求 Obsidian **1.8.7 或更高版本**。v0.6.5 已在 macOS 桌面版的最低支持版本 **1.8.7** 和 **1.16.2** 上实际验证；1.16.2 的检查还包括 Live Preview 的行号显示和 Code Block Numbers 插件。31 项桌面冒烟检查在两个版本上均通过。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
 
 ## 用法
 
