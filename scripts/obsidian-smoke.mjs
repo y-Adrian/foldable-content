@@ -255,8 +255,9 @@ async function smokeInPage(fixturesInPage, options) {
     });
     check("Reading view: prose and code folds exist", true);
     check(
-      "Reading view: prose fold has an explicit Collapse button",
-      !!preview().querySelector("details.fd-reading-prose .fd-fold-collapse"),
+      "Reading view: prose collapse is handled by its summary",
+      !!preview().querySelector("details.fd-reading-prose > summary")
+        && !preview().querySelector(".fd-fold-collapse"),
     );
 
     app.commands.executeCommandById("foldable-content:collapse-all-folds");
@@ -274,9 +275,9 @@ async function smokeInPage(fixturesInPage, options) {
       "Reading view: opening prose fold reveals rendered Markdown",
       prose.querySelector(".fd-prose-content")?.textContent.includes("Body with bold") === true,
     );
-    prose.querySelector(".fd-fold-collapse").click();
-    await waitFor("prose fold closed after Collapse click", () => !prose.open);
-    check("Reading view: explicit Collapse button closes the fold", true);
+    prose.querySelector(":scope > summary").click();
+    await waitFor("prose fold closed after summary click", () => !prose.open);
+    check("Reading view: summary click collapses the fold", true);
 
     app.commands.executeCommandById("foldable-content:expand-all-folds");
     await waitFor("expand-all in Reading", () => runState().every((open) => open));
@@ -359,8 +360,9 @@ async function smokeInPage(fixturesInPage, options) {
       "Reading view: inner fold opens with rendered body",
       inner.textContent.includes("Inner body with italic text"),
     );
-    check("Reading view: both nested folds have Collapse buttons",
-      outer.querySelectorAll(".fd-fold-collapse").length === 2);
+    check("Reading view: nested folds rely on their summaries for collapse",
+      outer.querySelectorAll("details > summary").length === 2
+        && outer.querySelectorAll(".fd-fold-collapse").length === 0);
 
     await openNote("nested.md", "source");
     await waitFor("nested Live Preview fold", () => source()?.querySelectorAll("details.fd-lp-prose").length === 1);
@@ -371,8 +373,9 @@ async function smokeInPage(fixturesInPage, options) {
       outer.querySelectorAll("details").length === 1
         && outer.querySelector("details").classList.contains("fd-prose"),
     );
-    check("Live Preview: both nested folds have Collapse buttons",
-      outer.querySelectorAll(".fd-fold-collapse").length === 2);
+    check("Live Preview: nested folds rely on their summaries for collapse",
+      outer.querySelectorAll("details > summary").length === 2
+        && outer.querySelectorAll(".fd-fold-collapse").length === 0);
 
     // ── 4. Prose folds inside containers: Reading view ────────────────────────
     await openNote("containers.md", "preview");
@@ -390,8 +393,9 @@ async function smokeInPage(fixturesInPage, options) {
         && containerFolds.every((d) => d.classList.contains("fd-native-prose")),
     );
     check(
-      "Reading view: every container fold has a Collapse button",
-      containerFolds.every((d) => d.querySelector(".fd-fold-collapse")),
+      "Reading view: container folds keep their summaries without extra controls",
+      containerFolds.every((d) => d.querySelector(":scope > summary"))
+        && containerFolds.every((d) => d.querySelectorAll(".fd-fold-collapse").length === 0),
     );
     const quoteFold = containerFolds.find((d) =>
       d.querySelector(":scope > summary")?.textContent.includes("Quote fold"),

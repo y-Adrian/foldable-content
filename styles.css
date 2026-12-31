@@ -429,61 +429,6 @@ details.fd-prose > .fd-prose-content > :last-child {
   opacity: 1;
 }
 
-.fd-fold-collapse {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: none;
-  flex: 0 0 auto;
-  height: 24px;
-  justify-content: center;
-  margin-left: 2px;
-  opacity: 0.65;
-  padding: 0;
-  width: 24px;
-}
-
-.fd-fold-collapse svg {
-  height: 15px;
-  width: 15px;
-}
-
-.fd-fold-collapse:hover,
-.fd-fold-collapse:focus-visible {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  opacity: 1;
-}
-
-/* Offer a comfortable collapse target when the reader points at an expanded
-   fold's header or any line in its body (the border is part of that hit area). */
-.cm-editor .fd-lp-fold.is-open:hover .fd-fold-collapse,
-.cm-editor .fd-lp-fold.is-open:focus-within .fd-fold-collapse,
-.cm-editor .cm-content:has(.fd-lp-fold-body-line:hover) .fd-lp-fold.is-open .fd-fold-collapse {
-  display: inline-flex;
-}
-
-/* Reading view uses the same explicit collapse affordance for its expanded
-   prose and code folds. It appears while the pointer is over any part of the
-   open fold, or while a keyboard user is focused inside it. */
-details.fd-reading-prose[open]:hover > summary .fd-fold-collapse,
-details.fd-reading-prose[open]:focus-within > summary .fd-fold-collapse,
-details.fd-lp-prose[open]:hover > summary .fd-fold-collapse,
-details.fd-lp-prose[open]:focus-within > summary .fd-fold-collapse,
-.fd-code-block > .fd-code-fold[open]:hover > .fd-code-fold-summary .fd-fold-collapse,
-.fd-code-block > .fd-code-fold[open]:focus-within > .fd-code-fold-summary .fd-fold-collapse {
-  display: inline-flex;
-}
-
-details.fd-reading-prose > summary .fd-fold-collapse,
-details.fd-lp-prose > summary .fd-fold-collapse,
-.fd-code-block > .fd-code-fold > .fd-code-fold-summary .fd-fold-collapse {
-  margin-left: auto;
-}
-
 .fd-lp-fold-header:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
@@ -668,19 +613,11 @@ details.fd-lp-prose > summary .fd-fold-collapse,
   }
 
   .fd-lp-fold-copy,
-  .fd-lp-fold-edit,
-  .fd-fold-collapse {
+  .fd-lp-fold-edit {
     height: 32px;
     margin-left: 4px;
     opacity: 0.8;
     width: 32px;
-  }
-
-  .cm-editor .fd-lp-fold.is-open .fd-fold-collapse,
-  details.fd-reading-prose[open] > summary .fd-fold-collapse,
-  details.fd-lp-prose[open] > summary .fd-fold-collapse,
-  .fd-code-block > .fd-code-fold[open] > .fd-code-fold-summary .fd-fold-collapse {
-    display: inline-flex;
   }
 
   .fd-fold-collapse-floating,
@@ -753,7 +690,7 @@ details.fd-prose > summary .fd-fold-edit {
   gap: 4px;
   height: 28px;
   justify-content: center;
-  margin-left: auto;
+  margin-left: 2px;
   opacity: 1;
   padding: 0 8px 0 5px;
   white-space: nowrap;
@@ -770,10 +707,6 @@ details.fd-prose > summary .fd-fold-edit:focus-visible {
   background: var(--background-modifier-hover);
   border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
   color: var(--text-normal);
-}
-
-details.fd-prose > summary .fd-fold-collapse + .fd-fold-edit {
-  margin-left: 2px;
 }
 
 details.fd-prose.fd-inline-editing > summary {

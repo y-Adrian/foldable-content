@@ -2,6 +2,11 @@
 
 All notable changes to Foldable Content. The latest released version is 0.6.6.
 
+## Unreleased
+
+- Keep the prose-fold **Edit** button directly beside the fold title in both collapsed and expanded states. Remove the hover-revealed secondary Collapse button; use the summary row or its left disclosure chevron to collapse normally. The floating top-right Collapse button remains available when a long expanded fold's header has scrolled out of view.
+- Update the fold DOM tests, desktop smoke assertions, and README descriptions for the single summary-based collapse control.
+
 ## 0.6.6 — 2027-01-01
 
 - Replace the separate **Edit fold visually** dialog with in-place editing: a labeled pencil **Edit** button in a rendered prose fold's summary opens a **Title** input and a **Content (Markdown)** textarea inside that fold in both Reading view and Live Preview. **Save** / ⌘/Ctrl+Enter writes back only that fold; **Cancel** / Esc discards the draft. The old dialog command and its default shortcut are removed; the code-block fold pencil still reveals its source for editing.

@@ -45,7 +45,6 @@ import {
   getUiLanguage,
 } from "./i18n";
 import {
-  addFoldCollapseControl,
   addFoldEditControl,
   enhanceNestedProseFolds,
 } from "./foldDom";
@@ -406,7 +405,6 @@ class LivePreviewProseWidget extends WidgetType {
       cls: "fd-prose-summary",
       text: this.block.title,
     });
-    addFoldCollapseControl(details, this.block.title);
     addFoldEditControl(details, this.block.title, () => {
       const source = view.state.doc.toString();
       const line = view.state.doc.line(this.block.openLine + 1);
@@ -708,30 +706,10 @@ class LivePreviewFoldWidget extends WidgetType {
       event.stopPropagation();
     });
 
-    if (this.open) {
-      const collapse = header.createEl("button", {
-        cls: "fd-fold-collapse clickable-icon",
-        attr: {
-          type: "button",
-          "aria-label": dynamicText().collapseFold,
-          "data-tooltip-position": "top",
-        },
-      });
-      setIcon(collapse, "chevron-up");
-      collapse.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.toggle(view);
-      });
-      collapse.addEventListener("keydown", (event) => {
-        event.stopPropagation();
-      });
-    }
-
     header.addEventListener("click", (event) => {
       if (
         (event.target as Element | null)?.closest(
-          ".fd-lp-fold-copy, .fd-lp-fold-edit, .fd-fold-collapse",
+          ".fd-lp-fold-copy, .fd-lp-fold-edit",
         )
       ) {
         return;
@@ -769,11 +747,11 @@ class LivePreviewFoldWidget extends WidgetType {
 }
 
 /**
- * While a long expanded fold is scrolled past its header, its original
- * collapse button is virtualized away. Keep one compact control in the
- * editor's top-right corner whenever an open fold's body is on screen and its
- * header is not. The button is positioned outside CodeMirror's scrolling
- * content, so it stays in reach at any scroll depth.
+ * While a long expanded fold is scrolled past its header, the summary is out
+ * of reach. Keep one compact control in the editor's top-right corner whenever
+ * an open fold's body is on screen and its header is not. This covers both
+ * code folds and Live Preview prose widgets. The button is positioned outside
+ * CodeMirror's scrolling content, so it stays in reach at any scroll depth.
  */
 class FloatingFoldCollapse {
   private readonly button: HTMLButtonElement;
@@ -859,6 +837,29 @@ class FloatingFoldCollapse {
         key = lineKey;
         anchor = line;
         break;
+      }
+    }
+
+    if (!key) {
+      for (const details of this.view.contentDOM.querySelectorAll<HTMLDetailsElement>(
+        "details.fd-lp-prose[open]:not(.fd-inline-editing)",
+      )) {
+        const summary = details.querySelector<HTMLElement>(":scope > summary");
+        const content = details.querySelector<HTMLElement>(
+          ":scope > .fd-prose-content",
+        );
+        const lineKey = details.dataset.fdKey;
+        if (
+          lineKey &&
+          summary &&
+          content &&
+          !intersects(summary) &&
+          intersects(content)
+        ) {
+          key = lineKey;
+          anchor = content;
+          break;
+        }
       }
     }
 

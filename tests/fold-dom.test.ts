@@ -9,7 +9,7 @@ vi.mock("obsidian", () => ({
 }));
 
 import {
-  addFoldCollapseControl,
+  addFoldEditControl,
   enhanceNestedProseFolds,
 } from "../src/foldDom";
 
@@ -41,60 +41,10 @@ function createDiv(options: ElementOptions = {}): HTMLDivElement {
 
 beforeAll(() => {
   Object.assign(globalThis, { createEl, createDiv });
-});
-
-function detailsFrom(html: string): HTMLDetailsElement {
-  document.body.innerHTML = html;
-  const element = document.querySelector("details");
-  if (!(element instanceof HTMLDetailsElement)) throw new Error("Expected a details element");
-  return element;
-}
-
-describe("addFoldCollapseControl", () => {
-  it("adds one accessible Collapse button with the chevron icon", () => {
-    const details = detailsFrom(
-      "<details open><summary>Full output</summary><p>Body</p></details>",
-    );
-
-    addFoldCollapseControl(details, "Full output");
-    addFoldCollapseControl(details, "Full output");
-
-    const buttons = details.querySelectorAll<HTMLButtonElement>(
-      ":scope > summary > .fd-fold-collapse",
-    );
-    expect(buttons).toHaveLength(1);
-    const button = buttons[0];
-    if (!button) throw new Error("Missing collapse button");
-    expect(button.getAttribute("type")).toBe("button");
-    expect(button.getAttribute("aria-label")).toBe("Collapse Full output");
-    expect(button.getAttribute("data-icon")).toBe("chevron-up");
-  });
-
-  it("closes the details without toggling the native summary twice", () => {
-    const details = detailsFrom(
-      "<details open><summary>Full output</summary><p>Body</p></details>",
-    );
-    addFoldCollapseControl(details, "Full output");
-    const summary = details.querySelector(":scope > summary");
-    if (!summary) throw new Error("Missing summary");
-    const summaryToggle = vi.fn((event: Event) => {
-      if (details.open) event.preventDefault();
-      else details.open = true;
-    });
-    summary.addEventListener("click", summaryToggle);
-
-    const button = details.querySelector<HTMLButtonElement>(".fd-fold-collapse");
-    if (!button) throw new Error("Missing collapse button");
-    button.click();
-
-    expect(details.open).toBe(false);
-    expect(summaryToggle).not.toHaveBeenCalled();
-  });
-
-  it("does nothing when a details element has no direct summary", () => {
-    const details = detailsFrom("<details><div>No summary here</div></details>");
-    addFoldCollapseControl(details, "Title");
-    expect(details.querySelector(".fd-fold-collapse")).toBeNull();
+  Object.assign(HTMLElement.prototype, {
+    createSpan(this: HTMLElement, options: ElementOptions = {}) {
+      return this.appendChild(createEl("span", options));
+    },
   });
 });
 
@@ -126,7 +76,8 @@ describe("enhanceNestedProseFolds", () => {
     expect(outer.classList.contains("fd-reading-prose")).toBe(true);
     expect(outer.classList.contains("fd-native-prose")).toBe(true);
     expect(outer.dataset.fdExplicit).toBe("true");
-    expect(outer.querySelectorAll(":scope > summary.fd-prose-summary .fd-fold-collapse")).toHaveLength(1);
+    // Collapse belongs to the summary disclosure itself, not another button.
+    expect(outer.querySelectorAll(":scope > summary.fd-prose-summary .fd-fold-collapse")).toHaveLength(0);
 
     const content = outer.querySelector<HTMLElement>(":scope > .fd-prose-content");
     if (!content) throw new Error("Missing content wrapper");
@@ -142,11 +93,11 @@ describe("enhanceNestedProseFolds", () => {
     if (!inner) throw new Error("Missing inner details");
     expect(inner.classList.contains("fd-prose")).toBe(true);
     expect(inner.querySelector(":scope > .fd-fold-collapse")).toBeNull();
-    expect(inner.querySelectorAll(":scope > summary .fd-fold-collapse")).toHaveLength(1);
+    expect(inner.querySelectorAll(":scope > summary .fd-fold-collapse")).toHaveLength(0);
     expect(inner.querySelector(":scope > .fd-prose-content")?.textContent).toContain(
       "Inner body.",
     );
-    expect(outer.querySelectorAll(".fd-fold-collapse")).toHaveLength(2);
+    expect(outer.querySelectorAll(".fd-fold-collapse")).toHaveLength(0);
 
     // A late render or a second postprocessor call must be a no-op.
     const wrapperCount = root.querySelectorAll(".fd-prose-content").length;
@@ -221,6 +172,52 @@ describe("enhanceNestedProseFolds", () => {
 
     expect(p?.textContent).toBe("Hello");
     expect(root.querySelectorAll(".fd-prose-content")).toHaveLength(1);
-    expect(root.querySelectorAll(":scope > details .fd-fold-collapse")).toHaveLength(1);
+    expect(root.querySelectorAll(":scope > details .fd-fold-collapse")).toHaveLength(0);
+  });
+});
+
+describe("addFoldEditControl", () => {
+  it("adds one labeled pencil button directly after the fold title", () => {
+    document.body.innerHTML =
+      "<details><summary>Full output</summary><p>Body</p></details>";
+    const details = document.querySelector("details");
+    if (!details) throw new Error("Missing details");
+
+    addFoldEditControl(details, "Full output", vi.fn());
+    addFoldEditControl(details, "Full output", vi.fn());
+
+    const summary = details.querySelector(":scope > summary");
+    if (!summary) throw new Error("Missing summary");
+    const edit = summary.querySelector<HTMLButtonElement>(":scope > .fd-fold-edit");
+    if (!edit) throw new Error("Missing edit button");
+    expect(summary.lastElementChild).toBe(edit);
+    expect(summary.querySelectorAll(".fd-fold-edit")).toHaveLength(1);
+    expect(summary.querySelector(".fd-fold-collapse")).toBeNull();
+    expect(edit.getAttribute("aria-label")).toBe("Edit Full output");
+    expect(edit.querySelector(".fd-fold-edit-label")?.textContent).toBe("Edit");
+  });
+
+  it("calls the edit callback without relying on an extra collapse button", () => {
+    document.body.innerHTML =
+      "<details><summary>Full output</summary><p>Body</p></details>";
+    const details = document.querySelector("details");
+    if (!details) throw new Error("Missing details");
+    const onEdit = vi.fn();
+
+    addFoldEditControl(details, "Full output", onEdit);
+    details.querySelector<HTMLButtonElement>(".fd-fold-edit")?.click();
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(details.open).toBe(false);
+  });
+
+  it("does nothing when a details element has no direct summary", () => {
+    document.body.innerHTML = "<details><div>No summary here</div></details>";
+    const details = document.querySelector("details");
+    if (!details) throw new Error("Missing details");
+
+    addFoldEditControl(details, "Title", vi.fn());
+
+    expect(details.querySelector(".fd-fold-edit")).toBeNull();
   });
 });

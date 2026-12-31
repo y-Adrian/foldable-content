@@ -149,15 +149,11 @@ The fence language (for example `bash` or `json`) sets the syntax highlighting. 
 
 An expanded fold body gets an accent-colored frame and tinted background in both Reading view and Live Preview, so the unfolded region stays easy to tell apart from the surrounding code. The header title and arrow keep their position when toggling; only the arrow rotates. This also works with line-number plugins that add extra left padding to code lines.
 
-In both **Live Preview and Reading view**, hover an expanded fold (or any line inside its frame) to reveal a **chevron-up** button at the right of the fold header. Click it to collapse the fold; clicking the summary row itself still toggles it. Keyboard users can also focus inside an open fold to reveal the button.
+In both **Live Preview and Reading view**, collapse a fold by clicking its summary row or the disclosure chevron on its left. The pencil **Edit** button stays directly beside the fold title whether the fold is collapsed or expanded; it never moves to the right on hover.
 
 In Live Preview, a code-fold header also has a pencil **Edit fold source** button, usable whether the fold is collapsed or expanded. Clicking it temporarily reveals the raw `<details>` / `<summary>` source and selects the summary title, so typing replaces the title; click the tags to edit the `<details>` attributes directly. Move the cursor outside the fold to render it again with the updated title and tags.
 
 ![The Edit fold source pencil button in a code-fold header](docs/edit-fold-source.png)
-
-![Hovering an expanded fold reveals the Collapse button](docs/hover-collapse.png)
-
-![Hovering an expanded fold in Reading view also reveals the Collapse button](docs/reading-hover-collapse.png)
 
 In both views, a fold taller than the viewport gets a floating **Collapse** button at the top of the visible page, flush with the fold's right border, while an expanded fold body is visible below its scrolled-away header. In Live Preview the frame is painted on each visible body line, so its borders continue through long or virtualized folds; in Reading view the native details border is used. The floating button disappears again once its header is back in view.
 
@@ -240,7 +236,7 @@ Open **Settings → Foldable Content**:
 
 ## Support scope
 
-The table below records the combinations exercised during the 0.6.x improvement work on Obsidian 1.16.2. "Supported" means the fold opens and closes in that view. Container and nested folds now receive the plugin's fold card styling and hover Collapse affordance; remembered/persisted state is limited to top-level prose and code-block folds.
+The table below records the combinations exercised during the 0.6.x improvement work on Obsidian 1.16.2. "Supported" means the fold opens and closes in that view. Container and nested folds now receive the plugin's fold card styling and collapse from their own summary row; remembered/persisted state is limited to top-level prose and code-block folds.
 
 ![Prose folds inside a blockquote, Callout, and list in Live Preview, with list markers and indentation intact](docs/container-folds-lp.jpg)
 
@@ -250,8 +246,8 @@ The table below records the combinations exercised during the 0.6.x improvement 
 | Ordinary Markdown inside a prose fold (headings, paragraphs, emphasis, links, highlights, math, lists, tasks, tables, blockquotes, callouts, images, fenced code) | Supported | Supported |
 | Code-block fold markers in a top-level fenced code block | Supported | Supported |
 | Code-block fold markers in a fenced code block inside a top-level prose fold | Supported | Supported |
-| Prose `<details>` inside a blockquote or callout | Supported; fold card styling and hover Collapse | Supported via whole-container rendering; fold card styling and hover Collapse |
-| Prose `<details>` inside a list item | Supported; list markers and indentation preserved; fold card styling and hover Collapse | Supported via whole-list rendering; list markers and indentation preserved; fold card styling and hover Collapse |
+| Prose `<details>` inside a blockquote or callout | Supported; fold card styling and summary toggle | Supported via whole-container rendering; fold card styling and summary toggle |
+| Prose `<details>` inside a list item | Supported; list markers and indentation preserved; fold card styling and summary toggle | Supported via whole-list rendering; list markers and indentation preserved; fold card styling and summary toggle |
 | Code-block folds inside a blockquote or callout | Supported | Supported (whole-blockquote rendering for blockquotes) |
 | Code-block folds inside a list item | Supported | Supported |
 | A prose `<details>` nested inside another prose fold | Supported | Supported; the outer fold is the widget and inner folds stay toggleable in its body |
@@ -300,7 +296,7 @@ Project layout:
 src/
   core.ts            Parse shared <details> tags, scan fences, format metadata,
                      build wrapped selections, generate stable code-fold state keys
-  foldDom.ts         Shared Collapse control and nested/prose fold enhancement
+  foldDom.ts         Shared edit control and nested/prose fold enhancement
   i18n.ts            Chinese / English UI strings
   settings.ts        Settings data and settings tab
   main.ts            Reading view postprocessor, code-fold views, state, copy, and command

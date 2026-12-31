@@ -33,7 +33,6 @@ import {
   t,
 } from "./i18n";
 import {
-  addFoldCollapseControl,
   addFoldEditControl,
   enhanceNestedProseFolds,
 } from "./foldDom";
@@ -844,7 +843,6 @@ export default class FoldableDetailsPlugin extends Plugin {
           cls: "fd-prose-summary",
           text: spec.title,
         });
-        addFoldCollapseControl(details, spec.title);
         content = details.createDiv({ cls: "fd-prose-content markdown-rendered" });
 
         // Reuse Obsidian's rendered DOM (including code-block fold views) by
@@ -1282,7 +1280,6 @@ class CodeBlockView extends MarkdownRenderChild {
       chevronEl.setAttribute("aria-hidden", "true");
       summaryEl.createSpan({ cls: "fd-code-fold-title", text: part.title });
       const metaEl = summaryEl.createSpan({ cls: "fd-code-fold-meta" });
-      addFoldCollapseControl(detailsEl, part.title);
       const bodyEl = detailsEl.createDiv({ cls: "fd-code-fold-body" });
       // An empty fold has zero lines; other folds end with a newline just like
       // the surrounding visible code pieces.
