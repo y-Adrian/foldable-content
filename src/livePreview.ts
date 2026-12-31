@@ -456,6 +456,7 @@ class LivePreviewProseWidget extends WidgetType {
     renderedProseComponents.set(details, component);
     component.load();
     if (this.block.body.trim().length > 0) {
+      details.dataset.fdRendering = "true";
       void MarkdownRenderer.render(
         this.host.app,
         this.block.body,
@@ -464,7 +465,10 @@ class LivePreviewProseWidget extends WidgetType {
         component,
       )
         .then(() => enhanceNestedProseFolds(content))
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          delete details.dataset.fdRendering;
+        });
     }
     return details;
   }

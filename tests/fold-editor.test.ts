@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildFoldEditorMarkdown,
   lineStartOffset,
+  planFoldShortcutInsertion,
   resolveFoldEditorTarget,
   type FoldEditorResolveOptions,
 } from "../src/foldEditor";
@@ -325,5 +326,94 @@ describe("lineStartOffset", () => {
     expect(lineStartOffset("one\ntwo", -4)).toBe(0);
     expect(lineStartOffset("one\ntwo", 99)).toBe(4);
     expect(lineStartOffset("", 3)).toBe(0);
+  });
+});
+
+describe("planFoldShortcutInsertion", () => {
+  it("creates a fold at the end of a note and moves the cursor outside it", () => {
+    const source = "Intro\n";
+    const plan = planFoldShortcutInsertion(source, source.length, source.length, options);
+
+    expect(plan).not.toBeNull();
+    expect(plan).toMatchObject({ from: source.length, to: source.length, kind: "prose" });
+    expect(plan!.insert).toBe("<details>\n<summary>折叠</summary>\n</details>\n");
+    expect(plan!.openLine).toBe(1);
+    expect(plan!.cursor).toBe(source.length + plan!.insert.length);
+  });
+
+  it("moves the cursor past a selection's closing tag so Live Preview can render it", () => {
+    const source = "Before mid after";
+    const from = source.indexOf("mid");
+    const to = from + "mid".length;
+    const plan = planFoldShortcutInsertion(source, from, to, options)!;
+    const next = replace(source, plan.from, plan.to, plan.insert);
+
+    expect(plan.kind).toBe("prose");
+    expect(next).toBe(
+      "Before \n<details>\n<summary>折叠</summary>\n\nmid\n</details>\n after",
+    );
+    expect(plan.openLine).toBe(1);
+    expect(plan.cursor).toBeGreaterThan(next.indexOf("</details>"));
+    expect(next.slice(plan.cursor)).toBe(" after");
+  });
+
+  it("counts the opening line correctly when the cursor splits a paragraph", () => {
+    const source = "Before text after";
+    const at = source.indexOf("text");
+    const plan = planFoldShortcutInsertion(source, at, at, options)!;
+    const next = replace(source, plan.from, plan.to, plan.insert);
+    const lines = next.split("\n");
+
+    expect(plan.kind).toBe("prose");
+    expect(plan.openLine).toBe(1);
+    expect(lines[plan.openLine]).toBe("<details>");
+    expect(next.slice(plan.cursor)).toBe("text after");
+    expect(plan.cursor).toBeGreaterThan(next.indexOf("</details>"));
+  });
+
+  it("counts CRLF lines and positions correctly", () => {
+    const source = "Intro\r\nAfter";
+    const at = source.indexOf("After");
+    const plan = planFoldShortcutInsertion(source, at, at, options)!;
+    const next = replace(source, plan.from, plan.to, plan.insert);
+    const lines = next.split(/\r\n|\n|\r/);
+
+    expect(plan.openLine).toBe(1);
+    expect(lines[plan.openLine]).toBe("<details>");
+    expect(plan.cursor).toBe(plan.from + plan.insert.length);
+    expect(next.slice(plan.cursor)).toBe("After");
+  });
+
+  it("adds a blank line before the following block when there is none", () => {
+    const source = "Intro\nAfter";
+    const at = source.indexOf("\n");
+    const plan = planFoldShortcutInsertion(source, at, at, options)!;
+    const next = replace(source, plan.from, plan.to, plan.insert);
+
+    expect(next).toBe(
+      "Intro\n<details>\n<summary>折叠</summary>\n</details>\n\nAfter",
+    );
+    expect(plan.cursor).toBe(next.indexOf("After"));
+    expect(plan.openLine).toBe(1);
+  });
+
+  it("reuses an existing blank line after the cursor", () => {
+    const source = "Intro\n\nAfter";
+    const at = source.indexOf("\n");
+    const plan = planFoldShortcutInsertion(source, at, at, options)!;
+    const next = replace(source, plan.from, plan.to, plan.insert);
+
+    expect(next).toBe(
+      "Intro\n<details>\n<summary>折叠</summary>\n</details>\n\nAfter",
+    );
+    expect(next.slice(plan.cursor)).toBe("\nAfter");
+    expect(plan.cursor).toBeGreaterThan(next.indexOf("</details>"));
+  });
+
+  it("returns null when the cursor is inside an existing fold", () => {
+    const source = "<details>\n<summary>Title</summary>\n\nBody\n</details>";
+    const at = source.indexOf("Body");
+
+    expect(planFoldShortcutInsertion(source, at, at, options)).toBeNull();
   });
 });

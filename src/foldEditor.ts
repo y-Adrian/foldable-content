@@ -385,3 +385,60 @@ export function buildFoldEditorMarkdown(
   if (target.trailingNewline) text = `${text}\n`;
   return text;
 }
+
+export interface FoldShortcutInsertion {
+  from: number;
+  to: number;
+  insert: string;
+  /** Zero-based line containing the new `<details>` opener. */
+  openLine: number;
+  /** Character offset after the new fold, where the cursor must sit for it to render. */
+  cursor: number;
+  kind: FoldEditorKind;
+}
+
+/**
+ * Build the edit for the "new editable fold" shortcut. Leave a blank line
+ * after the closing tag so a following block starts cleanly, the cursor can
+ * move outside the fold, and Live Preview renders it as a widget instead of
+ * raw source. If the original text already has a blank line at this point,
+ * reuse it instead of adding another one.
+ */
+export function planFoldShortcutInsertion(
+  source: string,
+  from: number,
+  to: number,
+  options: FoldEditorResolveOptions,
+): FoldShortcutInsertion | null {
+  const target = resolveFoldEditorTarget(source, from, to, options);
+  if (target.mode !== "insert") return null;
+
+  const suffix = source.slice(target.to);
+  const hasBlankLineAfter = /^(?:\r\n|\r|\n)[ \t]*(?:\r\n|\r|\n)/.test(
+    suffix,
+  );
+  const trailingNewline = !hasBlankLineAfter;
+  const insert = buildFoldEditorMarkdown(
+    { ...target, trailingNewline },
+    { title: target.title, body: target.body, open: target.open },
+  );
+  const openIndex = insert.indexOf("<details");
+  if (openIndex < 0) return null;
+
+  const nextSource = source.slice(0, target.from) + insert + source.slice(target.to);
+  const openLine = nextSource
+    .slice(0, target.from + openIndex)
+    .split(/\r\n|\r|\n/).length - 1;
+  let cursor = target.from + insert.length;
+  if (nextSource[cursor] === "\r") cursor += nextSource[cursor + 1] === "\n" ? 2 : 1;
+  else if (nextSource[cursor] === "\n") cursor += 1;
+
+  return {
+    from: target.from,
+    to: target.to,
+    insert,
+    openLine,
+    cursor,
+    kind: target.kind,
+  };
+}

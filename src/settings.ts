@@ -133,8 +133,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
           {
             name: t("自动补全折叠框架", "Auto-complete the fold skeleton"),
             desc: t(
-              "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用“补全折叠框架”命令或快捷键。",
-              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off. Default shortcut: ⌘H on macOS, Ctrl+H on Windows/Linux.",
+              "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用 ⌘H / Ctrl+H 的“新建可编辑折叠”命令。",
+              "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the New editable fold command (⌘H on macOS, Ctrl+H on Windows/Linux) remains available when it is off.",
             ),
             control: { type: "toggle", key: "autoComplete", defaultValue: true },
           },
@@ -320,8 +320,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
       .setName(t("自动补全折叠框架", "Auto-complete the fold skeleton"))
       .setDesc(
         t(
-          "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用“补全折叠框架”命令或快捷键。",
-          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the Complete the fold skeleton command remains available when it is off. Default shortcut: ⌘H on macOS, Ctrl+H on Windows/Linux.",
+          "在 Markdown 编辑器（源码模式或 Live Preview）中，当一行只输入了 <details> 或 <details open> 时，自动补齐 <summary></summary>、正文空行和 </details>，并把光标放进 <summary> 中。本开关只控制自动触发；关闭后仍可用 ⌘H / Ctrl+H 的“新建可编辑折叠”命令。",
+          "In the Markdown editor (Source mode or Live Preview), completing a line that consists only of <details> or <details open> inserts <summary></summary>, an empty body line, and </details>, with the cursor inside the summary. This setting only controls automatic completion; the New editable fold command (⌘H on macOS, Ctrl+H on Windows/Linux) remains available when it is off.",
         ),
       )
       .addToggle((toggle) =>
@@ -399,8 +399,8 @@ export class FoldableDetailsSettingTab extends PluginSettingTab {
     });
     hint.createEl("p", {
       text: t(
-        "默认快捷键：macOS 用 ⌘H 补全折叠框架、⇧⌘H 将选中内容包进折叠块；Windows/Linux 用 Ctrl+H 和 Ctrl+Shift+H。若与系统、Obsidian 或其他插件冲突，请在 设置 → 快捷键 中搜索 Foldable Content 重新绑定。",
-        "Default shortcuts: ⌘H completes the fold skeleton and ⇧⌘H wraps the selection in a fold block on macOS; Ctrl+H and Ctrl+Shift+H do the same on Windows/Linux. If a shortcut conflicts with the system, Obsidian, or another plugin, search for Foldable Content in Settings → Hotkeys to reassign it.",
+        "默认快捷键：macOS 用 ⌘H 新建可编辑折叠、⇧⌘H 将选中内容包进折叠块、⌥⌘E 编辑光标处的折叠；Windows/Linux 用 Ctrl+H、Ctrl+Shift+H 和 Ctrl+Alt+E。若与系统、Obsidian 或其他插件冲突，请在 设置 → 快捷键 中搜索 Foldable Content 重新绑定。",
+        "Default shortcuts on macOS: ⌘H creates a new editable fold, ⇧⌘H wraps the selection in a fold block, and ⌥⌘E edits the fold at the cursor; on Windows/Linux use Ctrl+H, Ctrl+Shift+H, and Ctrl+Alt+E. If a shortcut conflicts with the system, Obsidian, or another plugin, search for Foldable Content in Settings → Hotkeys to reassign it.",
       ),
     });
   }

@@ -23,7 +23,6 @@ import {
   parseCodeBlock,
   scanProseFolds,
   shouldSuggestFoldForPaste,
-  skeletonCursorPosition,
   type CodeBlockPart,
   type ScannedProseFold,
 } from "./core";
@@ -38,7 +37,12 @@ import {
   addFoldEditControl,
   enhanceNestedProseFolds,
 } from "./foldDom";
-import { lineStartOffset, resolveFoldEditorTarget } from "./foldEditor";
+import {
+  lineStartOffset,
+  planFoldShortcutInsertion,
+  resolveFoldEditorTarget,
+  type FoldEditorTarget,
+} from "./foldEditor";
 import { beginInlineProseEdit } from "./inlineFoldEditor";
 import { LivePreviewController } from "./livePreview";
 import {
@@ -115,6 +119,7 @@ export default class FoldableDetailsPlugin extends Plugin {
   private readingFoldOverlay: HTMLButtonElement | null = null;
   private readingFoldOverlayDetails: HTMLDetailsElement | null = null;
   private readingFoldOverlayFrame: number | null = null;
+  private pendingInlineEditorTimer: number | null = null;
 
   override async onload(): Promise<void> {
     await this.loadSettings();
@@ -236,51 +241,108 @@ export default class FoldableDetailsPlugin extends Plugin {
 
     this.addCommand({
       id: "complete-fold-skeleton",
-      name: t("补全折叠框架", "Complete the fold skeleton"),
+      name: t("新建可编辑折叠", "New editable fold"),
       hotkeys: [{ modifiers: ["Mod"], key: "h" }],
       editorCallback: (editor) => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (!view || view.getMode() !== "source") return;
+        const source = editor.getValue();
+        const sourcePath = view.file?.path ?? "";
+        const options = {
+          defaultOpen: this.settings.defaultOpen,
+          proseDefaultTitle: defaultTitle("fold"),
+          codeDefaultTitle: defaultTitle("fold-code"),
+        };
+        const from = editor.posToOffset(editor.getCursor("from"));
+        const to = editor.posToOffset(editor.getCursor("to"));
+        const target = resolveFoldEditorTarget(source, from, to, options);
+
+        if (target.mode === "edit-prose") {
+          this.openInlineEditor(editor, view, source, sourcePath, target);
+          return;
+        }
+
+        if (target.mode === "edit-code") {
+          new Notice(
+            t(
+              "代码块内的折叠请直接在源码中编辑。",
+              "Edit folds inside code blocks directly in the source.",
+            ),
+          );
+          return;
+        }
+
+        // A lone, unfinished <details> line is the one leftover from the old
+        // skeleton workflow. Complete it in memory just enough to show the
+        // inline editor, never leaving a raw skeleton as the final result.
         const cursor = editor.getCursor();
-        const line = editor.getLine(cursor.line);
-        const openingTag = this.settings.defaultOpen ? "<details open>" : "<details>";
+        if (!editor.somethingSelected()) {
+          const line = editor.getLine(cursor.line);
+          const completion = detailsSkeleton(line);
+          if (completion) {
+            const start = lineStartOffset(source, cursor.line);
+            const insert = `${completion.text}\n`;
+            editor.replaceRange(
+              insert,
+              editor.offsetToPos(start),
+              editor.offsetToPos(start + line.length),
+            );
+            editor.setCursor(editor.offsetToPos(start + insert.length));
+            this.switchToLivePreview(view);
+            this.scheduleInlineEditor(view, sourcePath, cursor.line);
+            return;
+          }
+        }
 
-        if (editor.somethingSelected()) {
-          const snippet = detailsSkeleton(openingTag);
-          if (!snippet) return;
-          const selectionStart = editor.getCursor("from");
-          editor.replaceSelection(snippet.text);
-          editor.setCursor(skeletonCursorPosition(snippet, selectionStart.line));
+        const plan = planFoldShortcutInsertion(source, from, to, options);
+        if (!plan) return;
+        editor.replaceRange(
+          plan.insert,
+          editor.offsetToPos(plan.from),
+          editor.offsetToPos(plan.to),
+        );
+        editor.setCursor(editor.offsetToPos(plan.cursor));
+        if (plan.kind === "prose") {
+          this.switchToLivePreview(view);
+          this.scheduleInlineEditor(view, sourcePath, plan.openLine);
+        }
+      },
+    });
+
+    this.addCommand({
+      id: "edit-fold-at-cursor",
+      name: t("编辑光标处的折叠", "Edit the fold at the cursor"),
+      hotkeys: [{ modifiers: ["Mod", "Alt"], key: "e" }],
+      editorCallback: (editor) => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (!view || view.getMode() !== "source") return;
+        const source = editor.getValue();
+        const offset = editor.posToOffset(editor.getCursor());
+        const target = resolveFoldEditorTarget(source, offset, offset, {
+          defaultOpen: this.settings.defaultOpen,
+          proseDefaultTitle: defaultTitle("fold"),
+          codeDefaultTitle: defaultTitle("fold-code"),
+        });
+        if (target.mode === "edit-prose") {
+          this.openInlineEditor(
+            editor,
+            view,
+            source,
+            view.file?.path ?? "",
+            target,
+          );
           return;
         }
-
-        // If the cursor is on a standalone opener, complete that line in place
-        // (including its indentation and attributes).
-        const completion = detailsSkeleton(line);
-        if (completion) {
-          editor.replaceRange(
-            completion.text,
-            { line: cursor.line, ch: 0 },
-            { line: cursor.line, ch: line.length },
+        if (target.mode === "edit-code") {
+          new Notice(
+            t(
+              "代码块内的折叠请直接在源码中编辑。",
+              "Edit folds inside code blocks directly in the source.",
+            ),
           );
-          editor.setCursor(skeletonCursorPosition(completion, cursor.line));
           return;
         }
-
-        // Otherwise insert a fresh skeleton at the cursor. On an empty line,
-        // keep that line's indentation on every generated line.
-        const emptyLine = line.trim().length === 0;
-        const indent = emptyLine ? (/^[ \t]*/.exec(line)?.[0] ?? "") : "";
-        const snippet = detailsSkeleton(`${indent}${openingTag}`);
-        if (!snippet) return;
-        if (emptyLine) {
-          editor.replaceRange(
-            snippet.text,
-            { line: cursor.line, ch: 0 },
-            { line: cursor.line, ch: line.length },
-          );
-        } else {
-          editor.replaceSelection(snippet.text);
-        }
-        editor.setCursor(skeletonCursorPosition(snippet, cursor.line));
+        new Notice(t("光标不在折叠块内。", "The cursor is not inside a fold."));
       },
     });
 
@@ -295,6 +357,93 @@ export default class FoldableDetailsPlugin extends Plugin {
       name: t("折叠全部折叠区域", "Collapse all fold regions"),
       callback: () => this.setAllFolds(false),
     });
+  }
+
+  /**
+   * Move out of an existing prose fold, let Live Preview render its widget,
+   * then activate that widget's always-visible Edit button.
+   */
+  private openInlineEditor(
+    editor: Editor,
+    view: MarkdownView,
+    source: string,
+    sourcePath: string,
+    target: FoldEditorTarget,
+  ): void {
+    // With the cursor inside the fold, Live Preview shows source instead of
+    // the widget. Put it on the line after the closing tag so the edit button
+    // can be reached on the next animation frame.
+    let cursor = target.to;
+    if (source[cursor] === "\r") cursor += source[cursor + 1] === "\n" ? 2 : 1;
+    else if (source[cursor] === "\n") cursor += 1;
+    else {
+      editor.replaceRange("\n", editor.offsetToPos(cursor));
+      cursor += 1;
+    }
+    editor.setCursor(editor.offsetToPos(cursor));
+    this.switchToLivePreview(view);
+    const openLine = source.slice(0, target.from).split(/\r\n|\r|\n/).length - 1;
+    this.scheduleInlineEditor(view, sourcePath, openLine);
+  }
+
+  private switchToLivePreview(view: MarkdownView): void {
+    const state = view.getState() as { source?: boolean };
+    if (view.getMode() === "source" && state.source === true) {
+      // The command manager is available at runtime but is intentionally not
+      // part of Obsidian's public type surface.
+      const commands = (
+        this.app as unknown as {
+          commands?: { executeCommandById(id: string): unknown };
+        }
+      ).commands;
+      commands?.executeCommandById("editor:toggle-source");
+    }
+  }
+
+  /**
+   * CodeMirror builds a Live Preview widget asynchronously after the document
+   * change and the prose body is rendered asynchronously too. Wait for both
+   * before clicking the widget's pencil, so the inline editor opens in one
+   * shortcut press and cannot lose its text to a late render.
+   */
+  private scheduleInlineEditor(
+    view: MarkdownView,
+    sourcePath: string,
+    openLine: number,
+  ): void {
+    if (this.pendingInlineEditorTimer !== null) {
+      window.clearTimeout(this.pendingInlineEditorTimer);
+    }
+    const key = makeProseFoldKey(sourcePath, openLine);
+    let attempts = 0;
+    const findEditButton = (): HTMLElement | null => {
+      if (!view.containerEl.isConnected) return null;
+      const state = view.getState() as { source?: boolean };
+      if (view.getMode() !== "source" || state.source === true) return null;
+      for (const details of Array.from(
+        view.containerEl.querySelectorAll<HTMLDetailsElement>("details.fd-lp-prose"),
+      )) {
+        if (details.dataset.fdKey !== key) continue;
+        if (details.dataset.fdRendering === "true") continue;
+        const edit = details.querySelector<HTMLElement>(
+          ":scope > summary .fd-fold-edit",
+        );
+        if (edit) return edit;
+      }
+      return null;
+    };
+    const tick = (): void => {
+      this.pendingInlineEditorTimer = null;
+      const edit = findEditButton();
+      if (edit) {
+        edit.click();
+        return;
+      }
+      if (attempts++ < 240) {
+        this.pendingInlineEditorTimer = window.setTimeout(tick, 24);
+      }
+    };
+    this.pendingInlineEditorTimer = window.setTimeout(tick, 0);
   }
 
   /**
@@ -447,6 +596,10 @@ export default class FoldableDetailsPlugin extends Plugin {
   override onunload(): void {
     if (this.syncTimer !== null) window.clearTimeout(this.syncTimer);
     this.syncTimer = null;
+    if (this.pendingInlineEditorTimer !== null) {
+      window.clearTimeout(this.pendingInlineEditorTimer);
+    }
+    this.pendingInlineEditorTimer = null;
     if (this.readingViewRefreshTimer !== null) {
       window.clearTimeout(this.readingViewRefreshTimer);
     }

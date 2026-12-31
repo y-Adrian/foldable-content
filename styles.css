@@ -739,19 +739,25 @@ details.fd-prose.fd-inline-editing {
 
 details.fd-prose > summary .fd-fold-edit {
   align-items: center;
-  background: transparent;
-  border: 0;
+  background: var(--background-primary-alt, var(--background-primary));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 5px);
   box-shadow: none;
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
   flex: 0 0 auto;
-  height: 24px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  gap: 4px;
+  height: 28px;
   justify-content: center;
   margin-left: auto;
-  opacity: 0.65;
-  padding: 0;
-  width: 24px;
+  opacity: 1;
+  padding: 0 8px 0 5px;
+  white-space: nowrap;
+  width: auto;
 }
 
 details.fd-prose > summary .fd-fold-edit svg {
@@ -762,8 +768,8 @@ details.fd-prose > summary .fd-fold-edit svg {
 details.fd-prose > summary .fd-fold-edit:hover,
 details.fd-prose > summary .fd-fold-edit:focus-visible {
   background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
   color: var(--text-normal);
-  opacity: 1;
 }
 
 details.fd-prose > summary .fd-fold-collapse + .fd-fold-edit {
@@ -849,8 +855,8 @@ details.fd-prose.fd-inline-editing > summary {
 @media (hover: none), (pointer: coarse) {
   details.fd-prose > summary .fd-fold-edit {
     height: 32px;
-    opacity: 0.85;
-    width: 32px;
+    padding: 0 10px 0 7px;
+    width: auto;
   }
 
   .fd-inline-fold-actions button {

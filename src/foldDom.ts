@@ -95,6 +95,10 @@ export function addFoldEditControl(
     },
   });
   setIcon(edit, "pencil");
+  edit.createSpan({
+    cls: "fd-fold-edit-label",
+    text: t("编辑", "Edit"),
+  });
   edit.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();

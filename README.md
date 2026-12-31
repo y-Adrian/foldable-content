@@ -10,8 +10,8 @@
 
 - **Fold prose:** write `<details>`, `<summary>Title</summary>`, and `</details>` directly in a note. No `>` prefix on every line and no outer code fence are needed. Lists, tables, math, images, callouts, and ordinary code blocks work inside.
 - **Fold part of a code block:** put the same tags inside a normal fenced code block, around only the lines you want to hide. The rest of the code block remains visible; the whole block does not become a fold. Both Reading view and Live Preview are supported.
-- **Complete the fold skeleton:** finish typing a line containing only `<details>` or `<details open>` in Source mode or Live Preview, and the plugin fills in `<summary></summary>`, a blank body line, and `</details>` for you. The command also has a default shortcut: ⌘H on macOS or Ctrl+H on Windows/Linux.
-- **Edit rendered prose folds in place:** every top-level rendered prose fold has a pencil button in its summary row. In Reading view or Live Preview, click it to edit the summary and Markdown body directly inside the fold, without opening a dialog. **Save** or ⌘/Ctrl+Enter updates only that fold; **Cancel** or Esc discards the draft.
+- **New editable fold in one step:** press ⌘H (macOS) or Ctrl+H (Windows/Linux) with the cursor or a selection to create a prose fold and immediately open its inline title and Markdown body editor. With the cursor inside an existing prose fold, the same command edits that fold. Typing `<details>` or `<details open>` on a line by itself still auto-completes to the skeleton for manual authoring.
+- **Edit rendered prose folds in place:** every top-level rendered prose fold has a labeled pencil **Edit** button in its summary row. In Reading view or Live Preview, click it — or use **Foldable Content: Edit the fold at the cursor** (⌥⌘E / Ctrl+Alt+E) — to edit the summary and Markdown body directly inside the fold, without opening a dialog. **Save** or ⌘/Ctrl+Enter updates only that fold; **Cancel** or Esc discards the draft.
 - **Fold pasted content in one click:** after a long paste, a short-lived notice offers **Fold this**. It wraps only the pasted text, in a prose fold or a compact code-block fold depending on where you paste. The command **Paste clipboard text as a fold block** does the same thing directly from the command palette.
 - **Folds in a blockquote, Callout, or list:** a prose fold placed inside one of these containers now follows the container's formatting in both views. In Live Preview the whole container is rendered from source so quote prefixes, Callout styling, list markers, and indentation stay intact; a hover pencil reveals the source.
 - **Open or close everything:** use **Foldable Content: Expand all fold regions** or **Collapse all fold regions** in the command palette. Turn on **Restore fold state after restart** to remember plugin-managed fold choices between Obsidian sessions.
@@ -72,7 +72,7 @@ systemctl cat demo-api
 - `<details open><summary>Title</summary>` on one line is also accepted. When `<summary>` is omitted, the title is `details` in English UI and `详情` in Chinese UI.
 - Content between the tags is rendered as ordinary Markdown: lists, tables, math, images, callouts, and fenced code blocks are supported. `<details>` text inside a fenced code block is not mistaken for prose folding.
 - Nested prose folds are supported. Reading view rebuilds inner and outer folds; Live Preview renders the outer fold as the interactive widget and nested folds stay clickable inside its rendered body. Close inner pairs before outer ones; unclosed tags do not produce a fold region.
-- In Live Preview, top-level prose folds are rendered as clickable units. Click the pencil in the summary row to edit the title and Markdown body in place (see below). Moving the cursor into a fold's line range temporarily shows its raw source; the fold is rendered again when the cursor leaves it.
+- In Live Preview, top-level prose folds are rendered as clickable units. Click the labeled **Edit** button (pencil icon and text) in the summary row, or use **Foldable Content: Edit the fold at the cursor**, to edit the title and Markdown body in place (see below). Moving the cursor into a fold's line range temporarily shows its raw source; the fold is rendered again when the cursor leaves it.
 
 **Automatic fold skeleton:** in Source mode or Live Preview, finish typing a line that contains only `<details>` or `<details open>`. The plugin expands it to the full block and places the cursor inside the empty `<summary>` so you can type the title immediately:
 
@@ -87,13 +87,13 @@ Indentation and attributes are preserved, and the same completion works inside f
 
 ### Edit a rendered prose fold in place
 
-In both **Reading view** and **Live Preview**, a rendered prose fold has a pencil button in its summary row. Click the pencil to turn that fold into an inline editor: the summary becomes a **Title** input and the body becomes a **Content (Markdown)** textarea. The rest of the note stays visible around it.
+In both **Reading view** and **Live Preview**, a rendered prose fold has a labeled pencil **Edit** button in its summary row. Click the button, or run **Foldable Content: Edit the fold at the cursor** with the cursor inside a prose fold, to turn that fold into an inline editor: the summary becomes a **Title** input and the body becomes a **Content (Markdown)** textarea. The rest of the note stays visible around it.
 
 - **Save** or ⌘/Ctrl+Enter writes the new title and body back to the same `<details>` block, closes the editor, and moves the cursor outside the fold so it renders again. Only the summary and body are replaced; the fold's explicit `open` attribute and the surrounding blank lines and code fences are kept.
 - **Cancel** or Esc closes the editor without changing the note. Plain Enter in the title input moves focus to the body without saving.
 - The body accepts ordinary Markdown. After saving, the result is rendered in the fold; headings, bold text, lists, and links appear as Markdown rather than raw source.
-- The pencil is added to top-level prose folds. A fold nested inside another fold or inside a blockquote, callout, or list still renders, but has no inline editor; switch to Source mode to edit that source.
-- Editing a **code-block fold** uses the pencil in its header described below. It selects the raw `<details>` / `<summary>` source instead of opening a form.
+- The **Edit** button is added to top-level prose folds. A fold nested inside another fold or inside a blockquote, callout, or list still renders, but has no inline editor; switch to Source mode to edit that source.
+- Editing a **code-block fold** uses the pencil **Edit fold source** button in its header described below. It selects the raw `<details>` / `<summary>` source instead of opening a form.
 
 The `<details>` block remains the source of truth: the inline editor replaces only the target fold's markup and never rewrites the rest of the note.
 
@@ -107,16 +107,17 @@ Turn the offer off with **Settings → Foldable Content → Suggest a fold after
 
 ### Keyboard shortcuts
 
-Two editor commands have default shortcuts:
+Three editor commands have default shortcuts:
 
 | Command | macOS | Windows / Linux |
 | --- | --- | --- |
-| Foldable Content: Complete the fold skeleton | ⌘H | Ctrl+H |
+| Foldable Content: New editable fold | ⌘H | Ctrl+H |
 | Foldable Content: Wrap selection in a fold block | ⇧⌘H | Ctrl+Shift+H |
+| Foldable Content: Edit the fold at the cursor | ⌥⌘E | Ctrl+Alt+E |
 
 You can change or clear a default in **Settings → Hotkeys**: search for **Foldable Content** and click the `+` next to a command to record a different key combination. Obsidian stores these bindings on your device. A custom shortcut recorded for one of these commands takes priority over the plugin's default.
 
-Defaults can collide with system shortcuts or other plugins. On macOS, ⌘H normally hides the app; in many editors Ctrl+H opens Find and replace. If one of these shortcuts does not trigger as expected, reassign it in that same Hotkeys screen. **Complete the fold skeleton** still works when automatic completion is off: on a standalone `<details>` or `<details open>` line it completes that line in place, with a text selection it inserts a blank skeleton in place of the selection, and with no selection it inserts a skeleton at the cursor (preserving the indentation of an empty line).
+Defaults can collide with system shortcuts or other plugins. On macOS, ⌘H normally hides the app; in many editors Ctrl+H opens Find and replace. If one of these shortcuts does not trigger as expected, reassign it in that same Hotkeys screen. **New editable fold** still works when automatic completion is off: with the cursor inside a rendered prose fold it opens the inline editor; with a selection, or with no selection at the cursor, it inserts a prose fold and opens the editor (preserving the indentation of an empty line); on a standalone `<details>` or `<details open>` line it completes that line and opens the editor. Called from Source mode, it switches to Live Preview first so the editor can appear.
 
 An expanded prose fold from the demo vault, containing ordinary Markdown and code blocks:
 
@@ -200,7 +201,7 @@ Open **Settings → Foldable Content**:
 | Restore fold state after restart | Off | Requires “Remember fold state for this session”. Saves the current session's fold choices in plugin data and restores them after an Obsidian restart; when off, no fold state is written to disk |
 | Show language and line count | On | Shows `bash · 11 lines`, `JSON · 9 lines`, etc. on the right of a collapsed code-fold header. Hidden when expanded so the code area stays continuous |
 | Show code copy button | On | In Reading view, the block copy button copies the full code, including hidden lines. In Live Preview, the collapsed fold header's button copies only its folded content; it is hidden when expanded |
-| Auto-complete the fold skeleton | On | When a line in Source mode or Live Preview contains only `<details>` or `<details open>`, complete it to a full fold with `<summary></summary>`, a blank body line, and `</details>`. The cursor lands inside the summary. Preserves indentation and attributes, and works in fenced code blocks. Turning it off disables only the automatic trigger; the command still works |
+| Auto-complete the fold skeleton | On | When a line in Source mode or Live Preview contains only `<details>` or `<details open>`, complete it to a full fold with `<summary></summary>`, a blank body line, and `</details>`. The cursor lands inside the summary. Preserves indentation and attributes, and works in fenced code blocks. Turning it off disables only the automatic trigger; the **New editable fold** command remains available |
 | Suggest a fold after pasting long content | On | After a paste of at least 8 lines or 500 characters, show a notice with a **Fold this** button. Clicking wraps only the newly pasted text in a fold. The generated fold is compact inside a fenced code block. Turning this off hides the offer; the command remains available |
 
 ![Foldable Content settings](docs/settings.png)
@@ -210,8 +211,8 @@ Open **Settings → Foldable Content**:
 - In **Reading view**, the copy button at the top-right of a code block copies the **complete code with the `<details>`, `<summary>`, and `</details>` lines removed**, not just the visible fragment.
 - In **Live Preview**, the copy button on a collapsed fold header copies only the **folded code lines** (without tags or the `<summary>` line). It is hidden when the fold is expanded so the code area stays continuous. Neither folding nor copying modifies the note source.
 - The command palette contains **Foldable Content: Wrap selection in a fold block** (default: ⇧⌘H on macOS, Ctrl+Shift+H on Windows/Linux). With a Markdown selection, it preserves the selection and wraps it in `<details>` / `<summary>` / `</details>`, without adding `>` to every line or putting prose inside a code fence. With no selection, it inserts a fold containing placeholder text. The default open/closed state follows the “Expand folds by default” setting.
-- It also contains **Foldable Content: Complete the fold skeleton** (default: ⌘H on macOS, Ctrl+H on Windows/Linux). On a standalone `<details>` or `<details open>` line it completes that line in place; with a text selection it inserts a blank skeleton in place of the selection; otherwise it inserts a skeleton at the cursor. It works even when automatic completion is off.
-- To edit a rendered prose fold in place, click the pencil in its summary row (see [Edit a rendered prose fold in place](#edit-a-rendered-prose-fold-in-place)). This action is not a command and has no default shortcut.
+- It also contains **Foldable Content: New editable fold** (default: ⌘H on macOS, Ctrl+H on Windows/Linux). With the cursor inside a rendered prose fold it opens that fold in the inline editor; with a text selection it makes a prose fold from the selection and opens the editor; otherwise it makes a prose fold at the cursor and opens the editor. On a standalone `<details>` or `<details open>` line it completes that line and opens the editor. This is the shortcut that goes straight to the edit view instead of leaving a raw skeleton. It works even when automatic completion is off.
+- **Foldable Content: Edit the fold at the cursor** (default: ⌥⌘E on macOS, Ctrl+Alt+E on Windows/Linux) opens the inline editor for a top-level prose fold containing the cursor. In Reading view or Live Preview you can also click the labeled **Edit** button in the fold summary (see [Edit a rendered prose fold in place](#edit-a-rendered-prose-fold-in-place)).
 - **Foldable Content: Paste clipboard text as a fold block** reads the clipboard when executed, wraps the current selection (or inserts at the cursor when there is no selection), and uses code-block fold tags when the insertion point is inside a fenced code block. It has no default shortcut.
 - Manual fold state is never written into the note. With “Remember fold state for this session” on (default), plugin-managed prose and code folds keep toggles across re-renders; enable “Restore fold state after restart” to persist them in plugin data.
 - **Foldable Content: Expand all fold regions** and **Foldable Content: Collapse all fold regions** act on every fold currently loaded in the active note, in either view. In Reading view, scroll the note if a fold has not been loaded yet.
@@ -284,7 +285,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 98 unit and DOM tests
+npm test             # 105 unit and DOM tests
 npm run check        # TypeScript type check
 npm run benchmark    # parser timings, reuse diagnostics, and a generous regression budget
 npm run build        # writes main.js to the project root
@@ -308,6 +309,7 @@ styles.css            Reading view and Live Preview styles
 tests/core.test.ts    Parser, i18n, and command-helper tests
 tests/settings.test.ts   Settings-data parsing tests
 tests/live-preview.test.ts   Cached selection-index and multi-cursor tests
+tests/fold-editor.test.ts   Inline editor targets and new-fold shortcut planning tests
 tests/fold-dom.test.ts   DOM tests (happy-dom)
 tests/obsidian-stub.ts   Minimal Obsidian module stub for Vitest
 tests/fixtures/obsidian-smoke/   Markdown fixtures for the desktop smoke check
@@ -325,8 +327,8 @@ CHANGELOG.zh.md       Chinese release history
 
 ### Tests
 
-`npm test` runs 98 Vitest tests: parser and helper coverage, settings-data parsing,
-Live Preview selection-index tests, fold-editor target resolution, and happy-dom tests for the shared fold DOM helpers.
+`npm test` runs 105 Vitest tests: parser and helper coverage, settings-data parsing,
+Live Preview selection-index tests, fold-editor target resolution and new-fold shortcut planning, and happy-dom tests for the shared fold DOM helpers.
 CI runs the unit tests, the parser benchmark, the type check, the build, and the packaging
 check on every push and pull request.
 
