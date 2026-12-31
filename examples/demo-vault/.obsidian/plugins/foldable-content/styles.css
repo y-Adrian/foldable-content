@@ -728,174 +728,144 @@ details.fd-lp-prose > summary .fd-fold-collapse,
   }
 }
 
-/* Visual fold editor modal. The preview is a plain <details> so it behaves
-   like the real note without registering any plugin-owned fold state. */
-.modal.fd-visual-editor-modal {
-  max-width: calc(100vw - 16px);
-  width: min(680px, calc(100vw - 32px));
+
+/* In-place prose-fold editor. It lives inside the rendered fold: the title
+   input replaces the summary label and a textarea replaces the rendered body
+   until Save or Cancel. */
+details.fd-prose.fd-inline-editing {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
 }
 
-.fd-visual-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.fd-visual-editor-hint {
+details.fd-prose > summary .fd-fold-edit {
+  align-items: center;
+  background: var(--background-primary-alt, var(--background-primary));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 5px);
+  box-shadow: none;
   color: var(--text-muted);
-  line-height: 1.5;
-  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  gap: 4px;
+  height: 28px;
+  justify-content: center;
+  margin-left: auto;
+  opacity: 1;
+  padding: 0 8px 0 5px;
+  white-space: nowrap;
+  width: auto;
 }
 
-.fd-visual-editor-field {
+details.fd-prose > summary .fd-fold-edit svg {
+  height: 15px;
+  width: 15px;
+}
+
+details.fd-prose > summary .fd-fold-edit:hover,
+details.fd-prose > summary .fd-fold-edit:focus-visible {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+  color: var(--text-normal);
+}
+
+details.fd-prose > summary .fd-fold-collapse + .fd-fold-edit {
+  margin-left: 2px;
+}
+
+details.fd-prose.fd-inline-editing > summary {
+  background: var(--background-modifier-hover);
+  cursor: default;
+  gap: 4px;
+}
+
+.fd-inline-fold-title {
+  background: var(--background-primary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-s, 5px);
+  box-sizing: border-box;
+  color: var(--text-normal);
+  flex: 1 1 auto;
+  font: inherit;
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  line-height: 1.4;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.fd-inline-fold-title:focus {
+  outline: none;
+}
+
+.fd-inline-fold-editor {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding-top: 2px;
 }
 
-.fd-visual-editor-label {
-  color: var(--text-normal);
+.fd-inline-fold-body-label {
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
   font-size: var(--font-ui-small);
-  font-weight: 600;
+  gap: 4px;
 }
 
-.fd-visual-editor-title,
-.fd-visual-editor-body {
+.fd-inline-fold-body {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 5px);
   box-sizing: border-box;
-  max-width: 100%;
+  color: var(--text-normal);
+  font-family: var(--font-monospace, monospace);
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+  min-height: 150px;
+  padding: 8px 10px;
+  resize: vertical;
+  tab-size: 4;
+  white-space: pre;
   width: 100%;
 }
 
-.fd-visual-editor-title {
-  font-family: var(--font-interface);
-  font-size: var(--font-ui-medium);
+.fd-inline-fold-body:focus {
+  border-color: var(--interactive-accent);
+  outline: none;
 }
 
-.fd-visual-editor-body {
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-small);
-  line-height: 1.5;
-  min-height: 150px;
-  resize: vertical;
-}
-
-.fd-visual-editor-check-row {
-  align-items: center;
-  cursor: pointer;
-  display: flex;
-  font-size: var(--font-ui-medium);
-  gap: 8px;
-  line-height: 1.4;
-}
-
-.fd-visual-editor-check-row input {
-  margin: 0;
-}
-
-.fd-visual-editor-note {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  line-height: 1.4;
-  margin: -8px 0 0;
-}
-
-.fd-visual-editor-preview-label {
-  color: var(--text-muted);
-  display: block;
-  font-size: var(--font-ui-small);
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.fd-visual-editor-preview {
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m, 8px);
-  overflow: hidden;
-}
-
-.fd-visual-editor-preview > summary {
-  align-items: center;
-  color: var(--text-normal);
-  cursor: pointer;
-  display: flex;
-  font-weight: 600;
-  gap: 8px;
-  line-height: 1.45;
-  list-style: none;
-  padding: 8px 12px;
-  user-select: none;
-}
-
-.fd-visual-editor-preview > summary::-webkit-details-marker {
-  display: none;
-}
-
-.fd-visual-editor-preview > summary::before {
-  border-bottom: 1.75px solid currentColor;
-  border-right: 1.75px solid currentColor;
-  content: "";
-  flex: 0 0 auto;
-  height: 7px;
-  margin: 0 3px 0 2px;
-  opacity: 0.62;
-  transform: rotate(-45deg);
-  transition: transform 120ms ease;
-  width: 7px;
-}
-
-.fd-visual-editor-preview[open] > summary::before {
-  transform: rotate(45deg);
-}
-
-.fd-visual-editor-preview-body {
-  border-top: 1px solid var(--background-modifier-border);
-  max-height: 240px;
-  overflow: auto;
-  padding: 8px 14px 10px;
-  white-space: normal;
-}
-
-.fd-visual-editor-preview-body > :first-child {
-  margin-top: 0;
-}
-
-.fd-visual-editor-preview-body > :last-child {
-  margin-bottom: 0;
-}
-
-.fd-visual-editor-preview-body pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.fd-visual-editor-empty {
-  color: var(--text-muted);
-  margin: 0;
-}
-
-.fd-visual-editor-actions {
+.fd-inline-fold-actions {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
 }
 
-.fd-visual-editor-shortcut {
-  color: var(--text-muted);
+.fd-inline-fold-hint {
+  color: var(--text-faint);
   font-size: var(--font-ui-smaller);
   margin-right: auto;
 }
 
 @media (hover: none), (pointer: coarse) {
-  .fd-visual-editor-actions button {
+  details.fd-prose > summary .fd-fold-edit {
+    height: 32px;
+    padding: 0 10px 0 7px;
+    width: auto;
+  }
+
+  .fd-inline-fold-actions button {
     min-height: 36px;
   }
 }
 
 @media (max-width: 480px) {
-  .fd-visual-editor-shortcut {
+  .fd-inline-fold-hint {
     display: none;
   }
 }
