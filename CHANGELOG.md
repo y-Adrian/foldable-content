@@ -2,6 +2,12 @@
 
 All notable changes to Foldable Content. The latest released version is 0.6.4.
 
+## Unreleased
+
+- Add **Edit fold visually**, a dialog for editing a prose or code-block fold's title, content, and initial expanded state with a live Markdown/code preview. It edits the innermost fold under the cursor, wraps a selection, or inserts a new fold; default shortcut ⌥⌘E / Ctrl+Alt+E.
+- Add 10 Vitest tests for visual-editor target resolution (96 total).
+- Harden the desktop smoke runner's waits for note switching, container fold enhancement, and lazy prose bodies, avoiding timing-dependent false failures between Obsidian 1.8.7 and 1.16.2.
+
 ## 0.6.4 — 2026-12-29
 
 - Reduce per-edit work in Live Preview: plain same-line edits reuse the previous document scan instead of scanning the whole note (when the change cannot affect fold or container syntax), selection-only moves reuse a cached span index and avoid a second index build, bulk fold-state overrides clone the transaction map once, and width synchronization uses one per-view resize observer with coalesced animation frames instead of one observer per fold.

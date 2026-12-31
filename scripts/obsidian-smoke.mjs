@@ -216,6 +216,16 @@ async function smokeInPage(fixturesInPage, options) {
       state: mode === "preview" ? { mode: "preview" } : { mode: "source", source: false },
     });
     await waitFor(`active file ${name}`, () => view()?.file?.path === filePath(name));
+    // The leaf can switch file before its previous DOM is replaced. Waiting
+    // for the active path alone would let assertions run against the old note
+    // when both fixtures happen to have the same number of folds.
+    const heading = fixturesInPage[name].split(/\r?\n/, 1)[0].replace(/^#+\s*/, "");
+    await waitFor(`${name} rendered`, () => {
+      const rendered = mode === "preview"
+        ? preview()?.innerText
+        : source()?.querySelector(".cm-content")?.innerText;
+      return rendered?.includes(heading) === true;
+    });
     await sleep(150);
   }
 
@@ -249,7 +259,9 @@ async function smokeInPage(fixturesInPage, options) {
 
     let prose = preview().querySelector("details.fd-reading-prose");
     prose.querySelector(":scope > summary").click();
-    await waitFor("prose fold open after summary click", () => prose.open);
+    await waitFor("prose fold open after summary click", () => {
+      return prose.open && prose.querySelector(".fd-prose-content")?.textContent.includes("Body with bold") === true;
+    });
     check(
       "Reading view: opening prose fold reveals rendered Markdown",
       prose.querySelector(".fd-prose-content")?.textContent.includes("Body with bold") === true,
@@ -323,8 +335,13 @@ async function smokeInPage(fixturesInPage, options) {
 
     // ── 3. Nested prose folds in both views ──────────────────────────────────
     await openNote("nested.md", "preview");
-    await waitFor("nested Reading folds", () => preview().querySelectorAll("details.fd-reading-prose").length === 2);
-    let outer = preview().querySelector("details.fd-reading-prose");
+    await waitFor("nested Reading folds", () => {
+      const folds = [...preview().querySelectorAll("details.fd-reading-prose")];
+      return folds.length === 2 && folds.some((fold) => fold.querySelector("details.fd-reading-prose"));
+    });
+    let outer = [...preview().querySelectorAll("details.fd-reading-prose")].find(
+      (fold) => fold.querySelector("details.fd-reading-prose"),
+    );
     let inner = outer.querySelector("details.fd-prose");
     check("Reading view: nested details are detected as two folds", !!inner);
     check("Reading view: outer starts open and inner starts closed", outer.open === true && inner.open === false);
@@ -351,10 +368,13 @@ async function smokeInPage(fixturesInPage, options) {
 
     // ── 4. Prose folds inside containers: Reading view ────────────────────────
     await openNote("containers.md", "preview");
-    await waitFor(
-      "Reading view container folds",
-      () => preview()?.querySelectorAll("details").length === 4,
-    );
+    // On older Obsidian builds the native container details can appear one
+    // frame before this plugin's post-processor labels them. Wait for the
+    // enhanced state itself instead of only the native elements.
+    await waitFor("Reading view container folds", () => {
+      const folds = [...(preview()?.querySelectorAll("details") ?? [])];
+      return folds.length === 4 && folds.every((fold) => fold.classList.contains("fd-native-prose"));
+    });
     const containerFolds = [...preview().querySelectorAll("details")];
     check(
       "Reading view: quote, callout, list, and ordered-list folds exist",

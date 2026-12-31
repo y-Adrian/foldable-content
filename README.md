@@ -11,6 +11,7 @@
 - **Fold prose:** write `<details>`, `<summary>Title</summary>`, and `</details>` directly in a note. No `>` prefix on every line and no outer code fence are needed. Lists, tables, math, images, callouts, and ordinary code blocks work inside.
 - **Fold part of a code block:** put the same tags inside a normal fenced code block, around only the lines you want to hide. The rest of the code block remains visible; the whole block does not become a fold. Both Reading view and Live Preview are supported.
 - **Complete the fold skeleton:** finish typing a line containing only `<details>` or `<details open>` in Source mode or Live Preview, and the plugin fills in `<summary></summary>`, a blank body line, and `</details>` for you. The command also has a default shortcut: ⌘H on macOS or Ctrl+H on Windows/Linux.
+- **Edit folds visually:** run **Foldable Content: Edit fold visually** (⌥⌘E on macOS, Ctrl+Alt+E on Windows/Linux) to edit a fold's title, content, and initial expanded state in a dialog. It works on an existing prose or code-block fold, wraps the current selection, or inserts a new fold at the cursor, with a Markdown preview before saving.
 - **Fold pasted content in one click:** after a long paste, a short-lived notice offers **Fold this**. It wraps only the pasted text, in a prose fold or a compact code-block fold depending on where you paste. The command **Paste clipboard text as a fold block** does the same thing directly from the command palette.
 - **Folds in a blockquote, Callout, or list:** a prose fold placed inside one of these containers now follows the container's formatting in both views. In Live Preview the whole container is rendered from source so quote prefixes, Callout styling, list markers, and indentation stay intact; a hover pencil reveals the source.
 - **Open or close everything:** use **Foldable Content: Expand all fold regions** or **Collapse all fold regions** in the command palette. Turn on **Restore fold state after restart** to remember plugin-managed fold choices between Obsidian sessions.
@@ -84,6 +85,14 @@ systemctl cat demo-api
 
 Indentation and attributes are preserved, and the same completion works inside fenced code blocks. It does not run on inline `<details>` text or on an already completed tag. Turn it off with **Settings → Foldable Content → Auto-complete the fold skeleton**; this disables only the automatic trigger, not the command.
 
+### Visual fold editor
+
+Run **Foldable Content: Edit fold visually** from the command palette, press ⌥⌘E on macOS or Ctrl+Alt+E on Windows/Linux, or search for that command name in **Settings → Hotkeys** to assign your own key.
+
+- With the cursor inside a fold, the dialog loads that fold's title, content, and **Start expanded** state. **Save changes** updates the fold in place, including the innermost fold when folds are nested. Prose folds can be edited inside blockquotes, lists, and callouts, and code-block folds work inside quoted containers too.
+- With text selected, the dialog opens for a new fold and prefills its content with the selection. With no selection, it inserts a new fold at the cursor (a prose fold in normal text, a code-block fold inside a fenced block).
+- The dialog labels the body as **Content (Markdown)** or **Content (code)**. Prose is rendered in its preview with Obsidian's Markdown renderer, so headings, bold, lists, links, and math can be checked before saving; code preview stays plain. **Cancel** or Esc discards the draft, while **Save changes** and ⌘/Ctrl+Enter write the validated `<details>` markup.
+
 ### Paste long content into a fold
 
 When you paste at least **8 lines or 500 characters**, a notice appears for about 12 seconds with a **Fold this** button. Clicking it wraps only the text that was just pasted inside `<details>` / `<summary>` / `</details>`, leaving the text before and after it untouched. The default title is `Pasted content` (`粘贴内容` in Chinese UI). If you change the note after the notice appears, the action refuses to guess and tells you the content changed.
@@ -94,14 +103,15 @@ Turn the offer off with **Settings → Foldable Content → Suggest a fold after
 
 ### Keyboard shortcuts
 
-Two editor commands have default shortcuts:
+Three editor commands have default shortcuts:
 
 | Command | macOS | Windows / Linux |
 | --- | --- | --- |
 | Foldable Content: Complete the fold skeleton | ⌘H | Ctrl+H |
 | Foldable Content: Wrap selection in a fold block | ⇧⌘H | Ctrl+Shift+H |
+| Foldable Content: Edit fold visually | ⌥⌘E | Ctrl+Alt+E |
 
-You can change or clear a default in **Settings → Hotkeys**: search for **Foldable Content** and click the `+` next to a command to record a different key combination. Obsidian stores these bindings on your device. A custom shortcut recorded for either command takes priority over the plugin's default.
+You can change or clear a default in **Settings → Hotkeys**: search for **Foldable Content** and click the `+` next to a command to record a different key combination. Obsidian stores these bindings on your device. A custom shortcut recorded for one of these commands takes priority over the plugin's default.
 
 Defaults can collide with system shortcuts or other plugins. On macOS, ⌘H normally hides the app; in many editors Ctrl+H opens Find and replace. If one of these shortcuts does not trigger as expected, reassign it in that same Hotkeys screen. **Complete the fold skeleton** still works when automatic completion is off: on a standalone `<details>` or `<details open>` line it completes that line in place, with a text selection it inserts a blank skeleton in place of the selection, and with no selection it inserts a skeleton at the cursor (preserving the indentation of an empty line).
 
@@ -198,10 +208,11 @@ Open **Settings → Foldable Content**:
 - In **Live Preview**, the copy button on a collapsed fold header copies only the **folded code lines** (without tags or the `<summary>` line). It is hidden when the fold is expanded so the code area stays continuous. Neither folding nor copying modifies the note source.
 - The command palette contains **Foldable Content: Wrap selection in a fold block** (default: ⇧⌘H on macOS, Ctrl+Shift+H on Windows/Linux). With a Markdown selection, it preserves the selection and wraps it in `<details>` / `<summary>` / `</details>`, without adding `>` to every line or putting prose inside a code fence. With no selection, it inserts a fold containing placeholder text. The default open/closed state follows the “Expand folds by default” setting.
 - It also contains **Foldable Content: Complete the fold skeleton** (default: ⌘H on macOS, Ctrl+H on Windows/Linux). On a standalone `<details>` or `<details open>` line it completes that line in place; with a text selection it inserts a blank skeleton in place of the selection; otherwise it inserts a skeleton at the cursor. It works even when automatic completion is off.
+- **Foldable Content: Edit fold visually** (default: ⌥⌘E on macOS, Ctrl+Alt+E on Windows/Linux) opens the visual editor. With a cursor in a fold it edits that fold in place; with a selection it wraps the selection; otherwise it inserts a new fold. It accepts Markdown prose or raw code content and previews the result before saving.
 - **Foldable Content: Paste clipboard text as a fold block** reads the clipboard when executed, wraps the current selection (or inserts at the cursor when there is no selection), and uses code-block fold tags when the insertion point is inside a fenced code block. It has no default shortcut.
 - Manual fold state is never written into the note. With “Remember fold state for this session” on (default), plugin-managed prose and code folds keep toggles across re-renders; enable “Restore fold state after restart” to persist them in plugin data.
 - **Foldable Content: Expand all fold regions** and **Foldable Content: Collapse all fold regions** act on every fold currently loaded in the active note, in either view. In Reading view, scroll the note if a fold has not been loaded yet.
-- Reassign or clear either default in **Settings → Hotkeys** (search for **Foldable Content**). The command labels follow Obsidian's interface language; see [Keyboard shortcuts](#keyboard-shortcuts) for conflict notes.
+- Reassign or clear any default in **Settings → Hotkeys** (search for **Foldable Content**). The command labels follow Obsidian's interface language; see [Keyboard shortcuts](#keyboard-shortcuts) for conflict notes.
 
 ## Demo vault
 
@@ -270,7 +281,7 @@ Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-npm test             # 86 unit and DOM tests
+npm test             # 96 unit and DOM tests
 npm run check        # TypeScript type check
 npm run benchmark    # parser timings, reuse diagnostics, and a generous regression budget
 npm run build        # writes main.js to the project root
@@ -311,8 +322,8 @@ CHANGELOG.zh.md       Chinese release history
 
 ### Tests
 
-`npm test` runs 86 Vitest tests: parser and helper coverage, settings-data parsing,
-Live Preview selection-index tests, and happy-dom tests for the shared fold DOM helpers.
+`npm test` runs 96 Vitest tests: parser and helper coverage, settings-data parsing,
+Live Preview selection-index tests, visual-editor target resolution, and happy-dom tests for the shared fold DOM helpers.
 CI runs the unit tests, the parser benchmark, the type check, the build, and the packaging
 check on every push and pull request.
 
