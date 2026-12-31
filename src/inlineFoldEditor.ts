@@ -155,6 +155,12 @@ export function beginInlineProseEdit(
       body: bodyInput.value,
       open: target.open,
     });
+    // Saving an unchanged draft does not create a CodeMirror document change,
+    // so the caller has nothing to rebuild the widget from. Put the original
+    // rendered nodes back on every save path; otherwise a fresh fold saved
+    // with the disclosure arrow keeps the title input inside its summary.
+    summaryEl.replaceChildren(...summaryNodes);
+    contentEl.replaceChildren(...contentNodes);
     // Close synchronously so the fold does not flicker open while the caller
     // persists the Markdown and rebuilds its view widget.
     if (collapse) details.open = false;

@@ -49,7 +49,7 @@ GitHub 仓库：[y-Adrian/foldable-content](https://github.com/y-Adrian/foldable
 
 Foldable Content 已在 [Obsidian 社区目录](https://community.obsidian.md/plugins/foldable-content) 上架。可以在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 **Foldable Content** 安装，或打开目录页点击 **Install**。
 
-要求 Obsidian **1.8.7 或更高版本**。v0.6.6 已在 macOS 桌面版的最低支持版本 **1.8.7** 和 **1.16.2** 上实际验证；1.16.2 的检查还包括 Live Preview 的行号显示和 Code Block Numbers 插件。31 项桌面冒烟检查在两个版本上均通过；当前测试套件新增了两项原位编辑检查（共 33 项），已在 1.16.2 上验证通过。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
+要求 Obsidian **1.8.7 或更高版本**。v0.6.6 已在 macOS 桌面版的最低支持版本 **1.8.7** 和 **1.16.2** 上实际验证；1.16.2 的检查还包括 Live Preview 的行号显示和 Code Block Numbers 插件。31 项桌面冒烟检查在两个版本上均通过；当前测试套件新增了四项原位编辑检查（共 35 项），已在 1.16.2 上验证通过。manifest 已允许桌面端和移动端加载；触屏下控制按钮无需悬停即可显示，点击目标为 32 px。窄屏移动端布局已用触控模拟检查，但仍建议在真实 iOS/Android 设备上再验证一遍。
 
 ## 用法
 
@@ -331,7 +331,7 @@ CHANGELOG.zh.md      中文版本历史
 单元测试、解析器基准、构建与打包检查。
 
 如果要在真实 Obsidian 界面中验证，`npm run smoke:obsidian` 会通过 Chrome DevTools 协议
-驱动正在运行的桌面版 Obsidian。它共执行 33 项检查，覆盖阅读视图、Live Preview、原位编辑、
+驱动正在运行的桌面版 Obsidian。它共执行 35 项检查，覆盖阅读视图、Live Preview、原位编辑、
 嵌套折叠、容器内折叠、块引用中的代码块折叠、批量命令以及设置页。脚本会在当前仓库临时创建 `Foldable Smoke/`
 文件夹，完成后删除，因此**请只在一次性测试仓库中使用**。
 

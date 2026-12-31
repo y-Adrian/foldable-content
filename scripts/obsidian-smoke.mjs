@@ -476,6 +476,36 @@ async function smokeInPage(fixturesInPage, options) {
         && inlineNote.includes("Reading saved body"),
     );
 
+    preview().querySelector("details.fd-reading-prose:not(.fd-native-prose) .fd-fold-edit").click();
+    await waitFor(
+      "Reading view inline editor reopens for an unchanged save",
+      () => preview()?.querySelector("details.fd-reading-prose.fd-inline-editing") !== null,
+    );
+    const readingUnchangedBefore = await app.vault.read(
+      app.vault.getAbstractFileByPath(filePath("inline-edit.md")),
+    );
+    preview().querySelector("details.fd-reading-prose.fd-inline-editing > summary").click();
+    await waitFor(
+      "Reading view: arrow saves an unchanged draft and restores the rendered summary",
+      () => {
+        const next = preview()?.querySelector(
+          "details.fd-reading-prose:not(.fd-native-prose)",
+        );
+        return !preview()?.querySelector(".fd-inline-editing")
+          && next?.open === false
+          && next.querySelector(":scope > summary")?.textContent.includes("Reading saved title")
+          && next.querySelector(".fd-inline-fold-title") === null
+          && next.querySelector(".fd-fold-edit") !== null;
+      },
+    );
+    const readingUnchangedAfter = await app.vault.read(
+      app.vault.getAbstractFileByPath(filePath("inline-edit.md")),
+    );
+    check(
+      "Reading view: unchanged arrow save restores the summary and leaves the note intact",
+      readingUnchangedAfter === readingUnchangedBefore,
+    );
+
     await openNote("inline-edit.md", "source");
     await waitFor("Live Preview inline-edit fold", () => {
       const folds = source()?.querySelectorAll("details.fd-lp-prose");
@@ -511,6 +541,30 @@ async function smokeInPage(fixturesInPage, options) {
       "Live Preview: summary arrow saves changed title/body and collapses the fold",
       inlineNote.includes("<summary>Live Preview saved title</summary>")
         && inlineNote.includes("Live Preview saved body"),
+    );
+
+    source().querySelector("details.fd-lp-prose .fd-fold-edit").click();
+    await waitFor(
+      "Live Preview inline editor reopens for an unchanged save",
+      () => source()?.querySelector("details.fd-lp-prose.fd-inline-editing") !== null,
+    );
+    const liveUnchangedBefore = app.workspace.activeLeaf.view.editor.getValue();
+    source().querySelector("details.fd-lp-prose.fd-inline-editing > summary").click();
+    await waitFor(
+      "Live Preview: arrow saves an unchanged draft and restores the rendered summary",
+      () => {
+        const next = source()?.querySelector("details.fd-lp-prose");
+        return !source()?.querySelector(".fd-inline-editing")
+          && next?.open === false
+          && next.querySelector(":scope > summary")?.textContent.includes("Live Preview saved title")
+          && next.querySelector(".fd-inline-fold-title") === null
+          && next.querySelector(".fd-fold-edit") !== null;
+      },
+    );
+    const liveUnchangedAfter = app.workspace.activeLeaf.view.editor.getValue();
+    check(
+      "Live Preview: unchanged arrow save restores the summary and leaves the note intact",
+      liveUnchangedAfter === liveUnchangedBefore,
     );
 
     // A quick check that the settings tab is registered and can be activated.
