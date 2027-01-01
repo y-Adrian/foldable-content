@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Foldable Content. The latest released version is 0.6.6.
+All notable changes to Foldable Content. The latest released version is 0.6.7.
 
-## Unreleased
+## 0.6.7 — 2027-01-01
 
 - Keep the prose-fold **Edit** button directly beside the fold title in both collapsed and expanded states. Remove the hover-revealed secondary Collapse button; use the summary row or its left disclosure chevron to collapse normally. The floating top-right Collapse button remains available when a long expanded fold's header has scrolled out of view.
 - Clicking the fold's left disclosure arrow while inline-editing now saves the current title and body and collapses the fold in Reading view and Live Preview. Clicking inside the title input only places the text cursor. Saving an unchanged draft (for example a fresh empty fold) also restores the rendered summary and Edit button. The desktop smoke suite covers both views (35 checks).

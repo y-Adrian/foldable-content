@@ -21,7 +21,7 @@
 
 ### Try the demo vault
 
-1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.6.6.zip).
+1. Download and extract [the demo vault archive](release/foldable-content-demo-vault-0.6.7.zip).
 2. In Obsidian, choose **Open folder as vault** and select the extracted `foldable-content-demo-vault` folder.
 3. On first launch, Obsidian asks whether to trust the vault's plugins. Choose **Trust author and enable plugins**; the plugin will not run in Restricted Mode.
 4. Open `折叠示例.md` (the bundled demo note) and click a fold title to expand or collapse it.
@@ -31,7 +31,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 ### Install in an existing vault
 
 1. Close Obsidian, or make sure an existing plugin with the same ID is backed up.
-2. Download and extract [the plugin archive](release/foldable-content-0.6.6.zip), then place its `foldable-content` folder at:
+2. Download and extract [the plugin archive](release/foldable-content-0.6.7.zip), then place its `foldable-content` folder at:
 
    ```text
    <your vault>/.obsidian/plugins/foldable-content/
@@ -43,7 +43,7 @@ The demo vault already contains the built plugin, a sample note, and recommended
 
 Foldable Content is listed in the [Obsidian Community directory](https://community.obsidian.md/plugins/foldable-content). Install it from **Settings → Community plugins → Browse**, or open the directory page and choose **Install**.
 
-Requires Obsidian **1.8.7 or later**. Version 0.6.6 was tested on macOS desktop with Obsidian 1.8.7 (the minimum supported version) and 1.16.2; the 1.16.2 pass also included line numbers in Live Preview and the Code Block Numbers plugin. The 31-check desktop smoke suite passed on both versions; the current suite adds four inline-editing checks (35 total) and was verified on 1.16.2. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
+Requires Obsidian **1.8.7 or later**. Version 0.6.7 was tested on macOS desktop with Obsidian 1.8.7 (the minimum supported version) and 1.16.2; the 1.16.2 pass also included line numbers in Live Preview and the Code Block Numbers plugin. The 35-check desktop smoke suite passed on both versions, and all 105 unit tests pass. The manifest is enabled for desktop and mobile. Touch-screen controls stay visible without hover and have 32 px targets; the narrow mobile layout was checked with touch emulation, but an actual iOS/Android device pass is still recommended.
 
 ## Usage
 
@@ -349,8 +349,8 @@ finished, so **use a disposable vault**.
    `npm run smoke:obsidian -- --port 9222`. `OBSIDIAN_DEBUG_PORT` works too.
 
 The smoke script prints each passed check and exits non-zero on the first failure. The
-current suite was verified on macOS desktop with Obsidian 1.16.2; the earlier 31-check
-run also passed on 1.8.7. The broader support matrix still relies on the version-specific
+current 35-check suite passed on macOS desktop with Obsidian 1.8.7 and 1.16.2. The
+broader support matrix still relies on the version-specific
 checks described under Support scope.
 
 ### Performance
